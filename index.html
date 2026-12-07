@@ -1,0 +1,1524 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>宇宙VR・360°全球星空シミュレータ（歳差運動 × 固有運動 × 超新星）</title>
+  <style>
+* {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #03050c;
+      color: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", "Segoe UI", sans-serif;
+      user-select: none;
+    }
+
+    /* Full-viewport flex shell ensuring bottom panel is always visible */
+    .app-shell {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .viewport-stage {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    #sky-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #sky-canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Top Overlay HUD */
+    .hud-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .hud-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      background: rgba(7, 11, 24, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      padding: 5px 9px;
+      border-radius: 12px;
+      pointer-events: auto;
+    }
+
+    .app-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding-right: 4px;
+    }
+
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 8px #38bdf8;
+      flex-shrink: 0;
+    }
+
+    .pill-btn {
+      appearance: none;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(15, 23, 42, 0.78);
+      color: #94a3b8;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .pill-btn:hover {
+      border-color: rgba(148, 163, 184, 0.55);
+      color: #e2e8f0;
+    }
+
+    .pill-btn.active {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: rgba(56, 189, 248, 0.68);
+      color: #e0f2fe;
+    }
+
+    .pill-btn.amber.active {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: rgba(251, 191, 36, 0.68);
+      color: #fef3c7;
+    }
+
+    .pill-btn.rose.active {
+      background: rgba(244, 63, 94, 0.22);
+      border-color: rgba(251, 113, 133, 0.68);
+      color: #ffe4e6;
+    }
+
+    .sn-select {
+      appearance: none;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(251, 113, 133, 0.45);
+      color: #fecdd3;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      outline: none;
+      max-width: 215px;
+    }
+
+    /* Right Corner Camera & Zoom Controls */
+    .hud-corner {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .corner-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      background: rgba(7, 11, 24, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      padding: 4px;
+      border-radius: 10px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      appearance: none;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      background: rgba(15, 23, 42, 0.85);
+      color: #e2e8f0;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 7px;
+      border-radius: 7px;
+      cursor: pointer;
+      text-align: center;
+      min-width: 54px;
+    }
+
+    .icon-btn:hover {
+      background: rgba(56, 189, 248, 0.25);
+      border-color: rgba(56, 189, 248, 0.65);
+    }
+
+    /* Guaranteed Visible Bottom Control Dock */
+    .bottom-dock {
+      flex: 0 0 auto;
+      width: 100%;
+      z-index: 20;
+      background: linear-gradient(180deg, rgba(7, 11, 24, 0.94) 0%, rgba(4, 7, 16, 0.99) 100%);
+      border-top: 1px solid rgba(148, 163, 184, 0.28);
+      padding: 8px 12px 10px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .timeline-inner {
+      width: 100%;
+      max-width: 1040px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .timeline-top-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .year-block {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .year-readout {
+      font-size: 15px;
+      font-weight: 700;
+      color: #fbbf24;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+    }
+
+    .horizon-note {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #7dd3fc;
+    }
+
+    .horizon-note.warn {
+      background: rgba(245, 158, 11, 0.15);
+      border-color: rgba(251, 191, 36, 0.4);
+      color: #fde68a;
+    }
+
+    .horizon-note.extreme {
+      background: rgba(244, 63, 94, 0.16);
+      border-color: rgba(251, 113, 133, 0.45);
+      color: #fda4af;
+    }
+
+    .controls-block {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dock-select {
+      appearance: none;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #e2e8f0;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .dock-select:focus {
+      border-color: #38bdf8;
+    }
+
+    .play-btn {
+      appearance: none;
+      border: none;
+      background: #38bdf8;
+      color: #03050c;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.35);
+    }
+
+    .play-btn:hover {
+      background: #7dd3fc;
+    }
+
+    .reset-btn {
+      appearance: none;
+      border: 1px solid rgba(148, 163, 184, 0.38);
+      background: rgba(15, 23, 42, 0.9);
+      color: #e2e8f0;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .reset-btn:hover {
+      border-color: #38bdf8;
+      color: #7dd3fc;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .bound-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: #94a3b8;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    input[type="range"].time-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1 1 auto;
+      height: 7px;
+      background: rgba(51, 65, 85, 0.95);
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].time-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #fbbf24;
+      border: 2px solid #fef3c7;
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.9);
+      cursor: pointer;
+    }
+
+    input[type="range"].time-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #fbbf24;
+      border: 2px solid #fef3c7;
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.9);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 360-Degree Celestial Sphere Viewport -->
+    <div class="viewport-stage" id="viewport-stage">
+      <canvas id="sky-canvas"></canvas>
+
+      <!-- Top Overlay HUD -->
+      <div class="hud-top">
+        <div class="hud-group">
+          <div class="app-title">
+            <span class="pulse-dot"></span>
+            <span>宇宙VR・360°全球星空シミュレータ（歳差運動 × 固有運動 × 超新星）</span>
+          </div>
+          <button id="btn-lines" class="pill-btn active" type="button">星座線</button>
+          <button id="btn-labels" class="pill-btn active" type="button">星名</button>
+          <button id="btn-precession" class="pill-btn amber active" type="button">歳差円</button>
+          <button id="btn-milkyway" class="pill-btn active" type="button">天の川</button>
+          <button id="btn-supernovae" class="pill-btn rose active" type="button">超新星</button>
+        </div>
+
+        <div class="hud-group">
+          <select id="sn-jump" class="sn-select" aria-label="超新星ジャンプ">
+            <option value="">💥 超新星ジャンプ...</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Right Corner Camera Presets & Zoom -->
+      <div class="hud-corner">
+        <div class="corner-stack">
+          <button id="btn-zoom-in" class="icon-btn" type="button" title="拡大">＋</button>
+          <button id="btn-zoom-out" class="icon-btn" type="button" title="縮小">－</button>
+        </div>
+        <div class="corner-stack">
+          <button id="btn-north" class="icon-btn" type="button" title="天の北極・こぐま座">天の北極</button>
+          <button id="btn-orion" class="icon-btn" type="button" title="オリオン座・ベテルギウス">オリオン</button>
+          <button id="btn-gc" class="icon-btn" type="button" title="銀河中心・さそり座">銀河中心</button>
+          <button id="btn-crux" class="icon-btn" type="button" title="南十字星・天の南極">南十字星</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Always-Visible Bottom Timeline Control Panel -->
+    <footer class="bottom-dock">
+      <div class="timeline-inner">
+        <div class="timeline-top-row">
+          <div class="year-block">
+            <span id="year-display" class="year-readout">現在（西暦 2026 年）</span>
+            <span id="horizon-badge" class="horizon-note">高精度・直線外挿スイートスポット (±10万年)</span>
+            <span id="fov-display" class="bound-label">FOV 68°</span>
+          </div>
+
+          <div class="controls-block">
+            <label for="horizon-select" class="bound-label">スパン:</label>
+            <select id="horizon-select" class="dock-select" aria-label="タイムスパン選択">
+              <option value="100000" selected>±10万年（高精度スイートスポット）</option>
+              <option value="250000">±25万年（拡張ビジュアル探索）</option>
+              <option value="500000">±50万年（銀河軌道湾曲・誤差増幅デモ）</option>
+            </select>
+
+            <label for="speed-select" class="bound-label">速度:</label>
+            <select id="speed-select" class="dock-select" aria-label="再生速度">
+              <option value="1000">1,000年/秒</option>
+              <option value="3000" selected>3,000年/秒</option>
+              <option value="10000">1万年/秒</option>
+              <option value="30000">3万年/秒</option>
+            </select>
+
+            <button id="btn-play" class="play-btn" type="button">▶ 再生</button>
+            <button id="btn-reset" class="reset-btn" type="button">現在へ</button>
+          </div>
+        </div>
+
+        <div class="slider-row">
+          <span id="min-year-label" class="bound-label">-10万年</span>
+          <input
+            id="time-slider"
+            class="time-slider"
+            type="range"
+            min="-100000"
+            max="100000"
+            step="100"
+            value="2026"
+            aria-label="時代スライダー"
+          />
+          <span id="max-year-label" class="bound-label">+10万年</span>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const stage = document.getElementById('viewport-stage');
+      const canvas = document.getElementById('sky-canvas');
+      const ctx = canvas.getContext('2d');
+
+      const DEG2RAD = Math.PI / 180;
+      const PRECESSION_PERIOD = 25772.0;
+      const OBLIQUITY_RAD = 23.4392911 * DEG2RAD;
+      const PC_TO_KM = 3.08567758e13;
+      const SEC_PER_YR = 31557600.0;
+      const MAS_TO_RAD = (1 / 3600000) * DEG2RAD;
+
+      // Application State
+      const state = {
+        year: 2026,
+        horizon: 100000,      // 100000 | 250000 | 500000
+        isPlaying: false,
+        playSpeed: 3000,      // years per second
+        yaw: 84 * DEG2RAD,    // Right Ascension center (rad)
+        pitch: 8 * DEG2RAD,   // Declination center (rad)
+        fov: 68,              // degrees (20 .. 110)
+        showLines: true,
+        showLabels: true,
+        showPrecession: true,
+        showMilkyWay: true,
+        showSupernovae: true,
+        isDragging: false,
+        lastX: 0,
+        lastY: 0,
+        pinchDist: 0,
+        animPhase: 0,
+      };
+
+      // DOM Elements
+      const els = {
+        yearDisplay: document.getElementById('year-display'),
+        horizonBadge: document.getElementById('horizon-badge'),
+        fovDisplay: document.getElementById('fov-display'),
+        horizonSelect: document.getElementById('horizon-select'),
+        speedSelect: document.getElementById('speed-select'),
+        timeSlider: document.getElementById('time-slider'),
+        minYearLabel: document.getElementById('min-year-label'),
+        maxYearLabel: document.getElementById('max-year-label'),
+        btnPlay: document.getElementById('btn-play'),
+        btnReset: document.getElementById('btn-reset'),
+        btnLines: document.getElementById('btn-lines'),
+        btnLabels: document.getElementById('btn-labels'),
+        btnPrecession: document.getElementById('btn-precession'),
+        btnMilkyWay: document.getElementById('btn-milkyway'),
+        btnSupernovae: document.getElementById('btn-supernovae'),
+        snJump: document.getElementById('sn-jump'),
+        btnZoomIn: document.getElementById('btn-zoom-in'),
+        btnZoomOut: document.getElementById('btn-zoom-out'),
+        btnNorth: document.getElementById('btn-north'),
+        btnOrion: document.getElementById('btn-orion'),
+        btnGc: document.getElementById('btn-gc'),
+        btnCrux: document.getElementById('btn-crux'),
+      };
+
+      // Real Hipparcos Bright & Key Proper-Motion Stars
+      // [id, name, con, raDeg, decDeg, plxMas, pmRaMasYr, pmDecMasYr, rvKmS, vmag, bv]
+      const RAW_STARS = [
+        // Ursa Major (Big Dipper)
+        ['dubhe', 'ドゥーベ', 'UMa', 165.932, 61.751, 26.54, -134.11, -34.70, -9.4, 1.79, 1.07],
+        ['merak', 'メラク', 'UMa', 165.460, 56.382, 40.90, 81.66, 33.74, -13.1, 2.37, -0.02],
+        ['phecda', 'フェクダ', 'UMa', 178.458, 53.695, 39.21, 107.76, 11.16, -12.6, 2.44, 0.00],
+        ['megrez', 'メグレズ', 'UMa', 183.856, 57.033, 40.51, 103.50, 7.82, -13.4, 3.31, 0.08],
+        ['alioth', 'アリオト', 'UMa', 193.507, 55.960, 39.51, 111.91, -8.24, -12.7, 1.77, -0.02],
+        ['mizar', 'ミザール', 'UMa', 200.981, 54.925, 39.40, 119.01, -25.97, -5.6, 2.27, 0.02],
+        ['alkaid', 'アルカイド', 'UMa', 206.885, 49.313, 31.38, -121.17, -14.91, -13.4, 1.86, -0.19],
+
+        // Ursa Minor (Polaris & Kochab)
+        ['polaris', 'ポラリス', 'UMi', 37.954, 89.264, 7.54, 44.48, -11.85, -16.4, 1.98, 0.60],
+        ['yildun', 'イルドゥン', 'UMi', 263.054, 86.586, 18.92, 11.61, 29.21, -7.6, 4.36, 0.02],
+        ['eps_umi', 'ε UMi', 'UMi', 251.493, 82.037, 10.73, 18.08, 3.35, -10.6, 4.23, 0.90],
+        ['zeta_umi', 'ζ UMi', 'UMi', 236.015, 77.794, 8.83, 18.25, -4.39, -13.1, 4.32, 0.04],
+        ['kochab', 'コカブ', 'UMi', 222.676, 74.155, 24.91, -32.61, 11.42, 16.9, 2.08, 1.47],
+        ['pherkad', 'フェルカド', 'UMi', 230.182, 71.834, 6.69, -7.83, 12.15, -3.9, 3.05, 0.05],
+        ['eta_umi', 'η UMi', 'UMi', 244.376, 75.755, 33.63, -84.21, 255.12, -10.5, 4.95, 0.37],
+
+        // Draco (Thuban & Eltanin)
+        ['eltanin', 'エルタニン', 'Dra', 269.152, 51.489, 21.14, -8.52, -22.79, -27.9, 2.23, 1.52],
+        ['rastaban', 'ラスタバン', 'Dra', 262.608, 52.301, 8.58, -14.77, 17.56, -20.1, 2.79, 0.98],
+        ['kuma', 'ν Dra', 'Dra', 263.067, 55.184, 33.19, 145.62, 55.12, -14.5, 4.88, 0.28],
+        ['grumium', 'グルミウム', 'Dra', 268.382, 56.873, 28.94, 3.68, 86.41, -11.4, 3.75, 1.25],
+        ['altais', 'アルタイス', 'Dra', 288.139, 67.662, 33.48, 95.32, 91.85, 24.8, 3.07, 1.00],
+        ['aldhibah', 'ζ Dra', 'Dra', 257.197, 65.715, 9.89, -15.32, 22.14, -14.7, 3.17, -0.12],
+        ['eta_dra', 'η Dra', 'Dra', 245.998, 61.514, 35.42, -16.84, 61.23, -14.3, 2.74, 0.91],
+        ['theta_dra', 'θ Dra', 'Dra', 240.472, 58.565, 47.74, -317.42, 334.81, -8.4, 4.01, 0.53],
+        ['edasich', 'エダシク', 'Dra', 231.232, 58.966, 32.23, -8.41, 17.22, -11.1, 3.29, 1.17],
+        ['thuban', 'トゥバン', 'Dra', 211.097, 64.376, 10.76, -56.34, 17.21, -13.0, 3.65, -0.05],
+        ['kappa_dra', 'κ Dra', 'Dra', 188.371, 69.788, 6.65, -60.21, 9.42, -11.4, 3.87, -0.12],
+        ['giausar', 'ギアウサル', 'Dra', 172.851, 69.331, 9.75, -45.12, -31.05, 4.6, 3.84, 1.62],
+
+        // Cepheus (Alderamin, Errai & Garnet Star)
+        ['alderamin', 'アルデラミン', 'Cep', 319.645, 62.586, 66.50, 150.65, 49.21, -10.9, 2.45, 0.22],
+        ['alfirk', 'アルフィルク', 'Cep', 322.165, 70.561, 4.76, 12.11, 8.42, -8.2, 3.23, -0.22],
+        ['errai', 'エライ', 'Cep', 354.837, 77.632, 70.91, -48.85, 127.18, -42.4, 3.21, 1.03],
+        ['iota_cep', 'ι Cep', 'Cep', 342.420, 66.200, 28.34, -68.42, -124.51, -12.4, 3.52, 1.05],
+        ['zeta_cep', 'ζ Cep', 'Cep', 332.714, 58.201, 3.90, 11.42, 4.21, -18.4, 3.35, 1.57],
+        ['garnet', 'ガーネット・スター', 'Cep', 325.877, 58.780, 0.55, 5.12, -3.21, 19.3, 4.08, 2.35],
+
+        // Cassiopeia (with Rho Cas)
+        ['schedar', 'シェダル', 'Cas', 10.127, 56.537, 14.29, 50.88, -32.13, -4.3, 2.24, 1.17],
+        ['caph', 'カフ', 'Cas', 2.295, 59.150, 59.58, 523.39, -180.42, 11.3, 2.28, 0.34],
+        ['gamma_cas', 'ツィー', 'Cas', 14.177, 60.717, 5.94, 25.17, -3.92, -6.8, 2.47, -0.15],
+        ['ruchbah', 'ルクバー', 'Cas', 21.454, 60.235, 32.81, 297.62, -49.55, 6.7, 2.68, 0.13],
+        ['segin', 'セギン', 'Cas', 28.599, 63.670, 7.92, 32.11, -18.84, -8.1, 3.38, -0.15],
+        ['rho_cas', 'カシオペヤ座ρ星', 'Cas', 358.597, 57.499, 0.40, -4.51, -3.45, -43.1, 4.54, 1.24],
+
+        // Cygnus (Deneb)
+        ['deneb', 'デネブ', 'Cyg', 310.358, 45.280, 1.25, 1.99, 1.95, -4.9, 1.25, 0.09],
+        ['sadr', 'サドル', 'Cyg', 305.557, 40.257, 1.78, 2.43, -0.93, -7.5, 2.23, 0.67],
+        ['albireo', 'アルビレオ', 'Cyg', 292.680, 27.960, 7.51, -7.17, -6.15, -24.0, 3.05, 1.13],
+        ['gienah_cyg', 'ギェナー', 'Cyg', 311.553, 33.970, 44.86, 355.77, 330.61, -10.3, 2.48, 1.03],
+        ['fawaris', 'δ Cyg', 'Cyg', 296.244, 45.131, 19.77, 44.21, 49.12, -21.0, 2.87, -0.03],
+
+        // Lyra (Vega)
+        ['vega', 'ベガ', 'Lyr', 279.235, 38.784, 130.23, 200.94, 286.23, -13.9, 0.03, 0.00],
+        ['sheliak', 'シェリアク', 'Lyr', 282.520, 33.363, 3.39, 1.52, -4.41, -19.0, 3.52, 0.00],
+        ['sulafat', 'スラファト', 'Lyr', 284.736, 32.690, 5.26, -2.81, 1.42, -21.5, 3.25, -0.05],
+
+        // Orion (Betelgeuse, Rigel & Belt)
+        ['betelgeuse', 'ベテルギウス', 'Ori', 88.793, 7.407, 6.55, 27.54, 11.30, 21.9, 0.42, 1.85],
+        ['rigel', 'リゲル', 'Ori', 78.634, -8.202, 3.78, 1.31, 0.50, 17.8, 0.13, -0.03],
+        ['bellatrix', 'ベラトリックス', 'Ori', 81.283, 6.350, 12.92, -8.11, -12.88, 18.2, 1.64, -0.22],
+        ['mintaka', 'ミンタカ', 'Ori', 83.002, -0.299, 4.71, 0.64, -0.69, 16.0, 2.23, -0.22],
+        ['alnilam', 'アルニラム', 'Ori', 84.053, -1.202, 1.65, 1.44, -0.78, 25.9, 1.69, -0.18],
+        ['alnitak', 'アルニタク', 'Ori', 85.190, -1.943, 4.43, 3.19, 2.03, 18.1, 1.77, -0.21],
+        ['saiph', 'サイフ', 'Ori', 86.939, -9.670, 5.04, 1.46, -1.28, 20.7, 2.09, -0.17],
+
+        // Canis Major, Taurus, Gemini, Leo, Virgo, Bootes
+        ['sirius', 'シリウス', 'CMa', 101.287, -16.716, 379.21, -546.01, -1223.07, -5.5, -1.46, 0.00],
+        ['adhara', 'アダーラ', 'CMa', 104.656, -28.972, 8.05, 3.24, 1.33, 27.3, 1.50, -0.21],
+        ['wezen', 'ウェズン', 'CMa', 107.098, -26.393, 2.03, -2.75, 3.33, 34.3, 1.83, 0.68],
+        ['aldebaran', 'アルデバラン', 'Tau', 68.980, 16.509, 48.94, 63.45, -188.94, 54.3, 0.85, 1.54],
+        ['elnath', 'エルナト', 'Tau', 81.573, 28.608, 24.36, 22.76, -173.58, 9.2, 1.68, -0.13],
+        ['castor', 'カストル', 'Gem', 113.649, 31.888, 64.12, -191.45, -145.19, 6.0, 1.58, 0.03],
+        ['pollux', 'ポルックス', 'Gem', 116.329, 28.026, 96.54, -626.55, -45.80, 3.2, 1.14, 1.00],
+        ['regulus', 'レグルス', 'Leo', 152.093, 11.967, 41.13, -248.73, 5.59, 5.9, 1.35, -0.11],
+        ['algieba', 'アルギエバ', 'Leo', 154.993, 19.842, 25.07, 306.45, -152.12, -36.8, 2.01, 1.15],
+        ['denebola', 'デネボラ', 'Leo', 177.265, 14.572, 90.91, -497.68, -114.67, -0.2, 2.14, 0.09],
+        ['spica', 'スピカ', 'Vir', 201.298, -11.161, 13.06, -42.35, -30.67, 1.0, 0.97, -0.23],
+        ['arcturus', 'アークトゥルス', 'Boo', 213.915, 19.182, 88.83, -1093.39, -2000.06, -5.2, -0.05, 1.23],
+
+        // Scorpius, Sagittarius & Ophiuchus (Barnard's Star)
+        ['antares', 'アンタレス', 'Sco', 247.352, -26.432, 5.89, -12.11, -23.30, -3.4, 0.96, 1.83],
+        ['shaula', 'シャウラ', 'Sco', 263.402, -37.104, 5.71, -8.53, -30.80, -3.0, 1.63, -0.22],
+        ['sargas', 'サルガス', 'Sco', 264.330, -42.998, 10.86, 1.62, -20.51, 1.4, 1.87, 0.40],
+        ['kaus_aus', 'カウス・アウストラリス', 'Sgr', 276.043, -34.385, 22.76, -39.42, -124.22, -15.0, 1.85, -0.03],
+        ['nunki', 'ヌンキ', 'Sgr', 283.816, -26.297, 14.32, 15.12, -53.42, -11.2, 2.02, -0.22],
+        ['barnard', 'バーナード星', 'Oph', 269.452, 4.693, 548.31, -798.58, 10328.12, -110.5, 9.53, 1.74],
+
+        // Southern Sky: Crux, Centaurus, Carina, Octans
+        ['acrux', 'アクルックス', 'Cru', 186.650, -63.099, 10.13, -35.83, -14.86, -11.2, 0.77, -0.24],
+        ['mimosa', 'ミモザ', 'Cru', 191.930, -59.689, 11.71, -42.97, -16.18, 15.6, 1.25, -0.23],
+        ['gacrux', 'ガクルックス', 'Cru', 187.791, -57.113, 36.83, 28.23, -265.08, 20.6, 1.63, 1.59],
+        ['imai', 'イマイ', 'Cru', 183.786, -58.749, 9.45, -35.91, -10.35, 22.2, 2.80, -0.23],
+        ['alpha_cen', 'ケンタウルス座α星', 'Cen', 219.902, -60.834, 747.10, -3679.25, 473.67, -21.4, -0.01, 0.71],
+        ['hadar', 'ハダル', 'Cen', 210.956, -60.373, 8.32, -33.27, -23.16, 5.9, 0.61, -0.23],
+        ['canopus', 'カノープス', 'Car', 95.988, -52.696, 10.55, 19.93, 23.24, 20.3, -0.74, 0.15],
+        ['miaplacidus', 'ミアプラキドゥス', 'Car', 138.300, -69.717, 28.82, -156.47, 108.95, -5.1, 1.68, 0.00],
+        ['eta_car', 'イータ・カリーナ', 'Car', 161.265, -59.685, 0.44, -7.60, 1.00, -25.0, 4.30, 0.61],
+        ['sigma_oct', 'はちぶんぎ座σ星', 'Oct', 317.195, -88.956, 11.60, 26.15, 9.42, 11.9, 5.47, 0.27],
+      ];
+
+      // Constellation Line Pairs
+      const CONSTELLATION_LINES = [
+        // Big Dipper
+        ['dubhe', 'merak'], ['merak', 'phecda'], ['phecda', 'megrez'],
+        ['megrez', 'alioth'], ['alioth', 'mizar'], ['mizar', 'alkaid'], ['megrez', 'dubhe'],
+        // Ursa Minor
+        ['polaris', 'yildun'], ['yildun', 'eps_umi'], ['eps_umi', 'zeta_umi'],
+        ['zeta_umi', 'kochab'], ['kochab', 'pherkad'], ['pherkad', 'eta_umi'], ['eta_umi', 'zeta_umi'],
+        // Draco
+        ['eltanin', 'rastaban'], ['rastaban', 'kuma'], ['kuma', 'grumium'], ['grumium', 'eltanin'],
+        ['grumium', 'altais'], ['altais', 'aldhibah'], ['aldhibah', 'eta_dra'],
+        ['eta_dra', 'theta_dra'], ['theta_dra', 'edasich'], ['edasich', 'thuban'],
+        ['thuban', 'kappa_dra'], ['kappa_dra', 'giausar'],
+        // Cepheus
+        ['alderamin', 'alfirk'], ['alfirk', 'errai'], ['errai', 'iota_cep'],
+        ['iota_cep', 'zeta_cep'], ['zeta_cep', 'alderamin'], ['alderamin', 'iota_cep'],
+        // Cassiopeia
+        ['caph', 'schedar'], ['schedar', 'gamma_cas'], ['gamma_cas', 'ruchbah'], ['ruchbah', 'segin'],
+        // Cygnus
+        ['deneb', 'sadr'], ['sadr', 'albireo'], ['fawaris', 'sadr'], ['sadr', 'gienah_cyg'],
+        // Lyra
+        ['vega', 'sheliak'], ['sheliak', 'sulafat'], ['sulafat', 'vega'],
+        // Orion
+        ['betelgeuse', 'bellatrix'], ['bellatrix', 'mintaka'], ['mintaka', 'alnilam'],
+        ['alnilam', 'alnitak'], ['alnitak', 'betelgeuse'], ['mintaka', 'rigel'],
+        ['rigel', 'saiph'], ['saiph', 'alnitak'],
+        // Leo, Taurus, Canis Major
+        ['regulus', 'algieba'], ['algieba', 'denebola'], ['denebola', 'regulus'],
+        ['aldebaran', 'elnath'], ['sirius', 'adhara'], ['adhara', 'wezen'],
+        // Scorpius & Sagittarius
+        ['antares', 'shaula'], ['shaula', 'sargas'], ['kaus_aus', 'nunki'],
+        // Crux & Centaurus
+        ['acrux', 'gacrux'], ['mimosa', 'imai'], ['alpha_cen', 'hadar'],
+      ];
+
+      // Historical Supernovae & Estimated Future Supernovae
+      const SUPERNOVAE = [
+        { id: 'cygnus_loop', name: 'はくちょう座ループ超新星', year: -13000, ra: 312.75, dec: 30.67, future: false, starId: null },
+        { id: 'vela_snr', name: 'ほ座超新星残骸', year: -9000, ra: 128.83, dec: -45.18, future: false, starId: null },
+        { id: 'puppis_a', name: 'とも座A超新星', year: -1700, ra: 126.03, dec: -43.00, future: false, starId: null },
+        { id: 'sn185', name: 'SN 185（南門客星）', year: 185, ra: 217.50, dec: -62.50, future: false, starId: null },
+        { id: 'sn1006', name: 'SN 1006（おおかみ座）', year: 1006, ra: 225.70, dec: -41.93, future: false, starId: null },
+        { id: 'sn1054', name: 'SN 1054（かに星雲）', year: 1054, ra: 83.63, dec: 22.01, future: false, starId: null },
+        { id: 'sn1181', name: 'SN 1181（平安の客星）', year: 1181, ra: 29.08, dec: 64.92, future: false, starId: null },
+        { id: 'vela_jr', name: 'ベラJr超新星', year: 1300, ra: 133.00, dec: -46.33, future: false, starId: null },
+        { id: 'sn1572', name: 'SN 1572（ティコの星）', year: 1572, ra: 6.33, dec: 64.14, future: false, starId: null },
+        { id: 'sn1604', name: 'SN 1604（ケプラーの星）', year: 1604, ra: 262.67, dec: -21.49, future: false, starId: null },
+        { id: 'cas_a', name: 'カシオペヤ座A超新星', year: 1680, ra: 350.85, dec: 58.81, future: false, starId: null },
+        { id: 'sn1987a', name: 'SN 1987A（大マゼラン雲）', year: 1987, ra: 83.87, dec: -69.27, future: false, starId: null },
+        { id: 'fut_betelgeuse', name: 'ベテルギウス超新星 ※未来推定演出', year: 15000, ra: 88.793, dec: 7.407, future: true, starId: 'betelgeuse' },
+        { id: 'fut_garnet', name: 'ガーネット・スター超新星 ※未来推定演出', year: 30000, ra: 325.877, dec: 58.780, future: true, starId: 'garnet' },
+        { id: 'fut_etacar', name: 'イータ・カリーナ極超新星 ※未来推定演出', year: 40000, ra: 161.265, dec: -59.685, future: true, starId: 'eta_car' },
+        { id: 'fut_rhocas', name: 'カシオペヤ座ρ星超新星 ※未来推定演出', year: 65000, ra: 358.597, dec: 57.499, future: true, starId: 'rho_cas' },
+        { id: 'fut_antares', name: 'アンタレス超新星 ※未来推定演出', year: 80000, ra: 247.352, dec: -26.432, future: true, starId: 'antares' },
+      ];
+
+      // Populate Supernova Dropdown
+      SUPERNOVAE.forEach((sn) => {
+        const opt = document.createElement('option');
+        opt.value = sn.id;
+        const yrTxt = sn.year < 0 ? `BC${Math.abs(sn.year).toLocaleString()}` : `AD${sn.year.toLocaleString()}`;
+        opt.textContent = `${yrTxt} ${sn.name}`;
+        els.snJump.appendChild(opt);
+      });
+
+      function bvToColor(bv) {
+        if (bv < -0.1) return '#93c5fd';
+        if (bv < 0.15) return '#e0f2fe';
+        if (bv < 0.45) return '#f8fafc';
+        if (bv < 0.85) return '#fef08a';
+        if (bv < 1.35) return '#fdba74';
+        return '#fca5a5';
+      }
+
+      // 3D Cartesian Position & Velocity at J2000 for Real Stars
+      const stars = RAW_STARS.map((s) => {
+        const [id, name, con, raDeg, decDeg, plxMas, pmRa, pmDec, rvKmS, vmag, bv] = s;
+        const ra = raDeg * DEG2RAD;
+        const dec = decDeg * DEG2RAD;
+        const safePlx = Math.max(0.35, plxMas);
+        const distPc = 1000.0 / safePlx;
+
+        const cosRa = Math.cos(ra);
+        const sinRa = Math.sin(ra);
+        const cosDec = Math.cos(dec);
+        const sinDec = Math.sin(dec);
+
+        const ux = cosDec * cosRa;
+        const uy = cosDec * sinRa;
+        const uz = sinDec;
+
+        const x0 = distPc * ux;
+        const y0 = distPc * uy;
+        const z0 = distPc * uz;
+
+        const eRaX = -sinRa;
+        const eRaY = cosRa;
+        const eRaZ = 0;
+
+        const eDecX = -sinDec * cosRa;
+        const eDecY = -sinDec * sinRa;
+        const eDecZ = cosDec;
+
+        const vRaPcYr = distPc * (pmRa * MAS_TO_RAD);
+        const vDecPcYr = distPc * (pmDec * MAS_TO_RAD);
+        const vRadPcYr = (rvKmS * SEC_PER_YR) / PC_TO_KM;
+
+        const vx = vRadPcYr * ux + vRaPcYr * eRaX + vDecPcYr * eDecX;
+        const vy = vRadPcYr * uy + vRaPcYr * eRaY + vDecPcYr * eDecY;
+        const vz = vRadPcYr * uz + vRaPcYr * eRaZ + vDecPcYr * eDecZ;
+
+        const linkedSN = SUPERNOVAE.find((sn) => sn.starId === id) || null;
+
+        return {
+          id,
+          name,
+          con,
+          x0,
+          y0,
+          z0,
+          vx,
+          vy,
+          vz,
+          vmag,
+          color: bvToColor(bv),
+          linkedSN,
+          px: 0,
+          py: 0,
+          visible: false,
+          exploded: false,
+        };
+      });
+
+      const starMap = new Map(stars.map((s) => [s.id, s]));
+
+      function raDecToVec(raDeg, decDeg) {
+        const r = raDeg * DEG2RAD;
+        const d = decDeg * DEG2RAD;
+        return [Math.cos(d) * Math.cos(r), Math.cos(d) * Math.sin(r), Math.sin(d)];
+      }
+
+      // Galactic Plane Basis (GNP J2000: RA=192.86°, Dec=+27.13°)
+      const gnp = raDecToVec(192.85948, 27.12825);
+      const gcRaw = raDecToVec(266.405, -28.936);
+      const dotGc = gcRaw[0] * gnp[0] + gcRaw[1] * gnp[1] + gcRaw[2] * gnp[2];
+      let gx = gcRaw[0] - dotGc * gnp[0];
+      let gy = gcRaw[1] - dotGc * gnp[1];
+      let gz = gcRaw[2] - dotGc * gnp[2];
+      const gNorm = Math.hypot(gx, gy, gz) || 1;
+      const galX = [gx / gNorm, gy / gNorm, gz / gNorm];
+      const galY = [
+        gnp[1] * galX[2] - gnp[2] * galX[1],
+        gnp[2] * galX[0] - gnp[0] * galX[2],
+        gnp[0] * galX[1] - gnp[1] * galX[0],
+      ];
+
+      function galacticToVec(lRad, bRad) {
+        const cb = Math.cos(bRad);
+        const sb = Math.sin(bRad);
+        const cl = Math.cos(lRad);
+        const sl = Math.sin(lRad);
+        return [
+          cb * (cl * galX[0] + sl * galY[0]) + sb * gnp[0],
+          cb * (cl * galX[1] + sl * galY[1]) + sb * gnp[1],
+          cb * (cl * galX[2] + sl * galY[2]) + sb * gnp[2],
+        ];
+      }
+
+      // Deterministic PRNG
+      let seed = 20261206;
+      function rand() {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      }
+
+      // Milky Way Cloud Patches & Great Rift Dust Lane
+      const mwClouds = [];
+      const mwRifts = [];
+      const MW_STEPS = 96;
+      for (let i = 0; i < MW_STEPS; i++) {
+        const lRad = (i / MW_STEPS) * Math.PI * 2;
+        const gcFactor = 0.5 + 0.5 * Math.cos(lRad);
+        const bulge = Math.pow(gcFactor, 2.1);
+
+        mwClouds.push({
+          vec: galacticToVec(lRad, 0.015 * Math.sin(lRad * 2)),
+          angRad: (12.5 + 6.5 * bulge) * DEG2RAD,
+          alpha: 0.032 + 0.032 * bulge,
+          warm: bulge > 0.55,
+        });
+
+        const wave = 0.7 + 0.3 * Math.sin(lRad * 3.0 + 0.6);
+        mwClouds.push({
+          vec: galacticToVec(lRad, 0.022 * Math.sin(lRad * 2.0 + 0.5)),
+          angRad: (6.0 + 4.5 * bulge) * DEG2RAD,
+          alpha: (0.036 + 0.048 * bulge) * wave,
+          warm: bulge > 0.6,
+        });
+
+        const lDeg = (i / MW_STEPS) * 360;
+        if (lDeg >= 335 || lDeg <= 86) {
+          const riftStrength = lDeg >= 335 ? (lDeg - 335) / 25 : Math.sin((1 - lDeg / 86) * Math.PI * 0.85);
+          mwRifts.push({
+            vec: galacticToVec(lRad, 0.012 + 0.014 * Math.sin(lRad * 4)),
+            angRad: (2.6 + 1.6 * riftStrength) * DEG2RAD,
+            alpha: 0.16 * Math.max(0.25, riftStrength),
+          });
+        }
+      }
+
+      // Deterministic Background Stars
+      const bgStars = [];
+      for (let i = 0; i < 650; i++) {
+        let vec;
+        if (i < 350) {
+          const l = rand() * Math.PI * 2;
+          const b = (rand() + rand() + rand() - 1.5) * 0.22;
+          vec = galacticToVec(l, b);
+        } else {
+          const z = rand() * 2 - 1;
+          const th = rand() * Math.PI * 2;
+          const r = Math.sqrt(Math.max(0, 1 - z * z));
+          vec = [r * Math.cos(th), r * Math.sin(th), z];
+        }
+        bgStars.push({
+          vec,
+          size: i < 350 ? 0.55 + rand() * 1.05 : 0.65 + rand() * 1.25,
+          alpha: 0.24 + rand() * 0.52,
+        });
+      }
+
+      // Ecliptic Pole Basis for Precession Circles
+      const enp = raDecToVec(270.0, 90.0 - 23.4392911);
+      const esp = [-enp[0], -enp[1], -enp[2]];
+      const eclX = [1, 0, 0];
+      const eclY = [
+        enp[1] * eclX[2] - enp[2] * eclX[1],
+        enp[2] * eclX[0] - enp[0] * eclX[2],
+        enp[0] * eclX[1] - enp[1] * eclX[0],
+      ];
+
+      function getPrecessionPoleVec(year, isNorth) {
+        const dt = year - 2000.0;
+        const angle = Math.PI * 0.5 + (2 * Math.PI * dt) / PRECESSION_PERIOD;
+        const sinE = Math.sin(OBLIQUITY_RAD);
+        const cosE = Math.cos(OBLIQUITY_RAD);
+        const dirInEcl = [
+          Math.cos(angle) * eclX[0] + Math.sin(angle) * eclY[0],
+          Math.cos(angle) * eclX[1] + Math.sin(angle) * eclY[1],
+          Math.cos(angle) * eclX[2] + Math.sin(angle) * eclY[2],
+        ];
+        if (isNorth) {
+          return [
+            cosE * enp[0] + sinE * dirInEcl[0],
+            cosE * enp[1] + sinE * dirInEcl[1],
+            cosE * enp[2] + sinE * dirInEcl[2],
+          ];
+        }
+        return [
+          cosE * esp[0] - sinE * dirInEcl[0],
+          cosE * esp[1] - sinE * dirInEcl[1],
+          cosE * esp[2] - sinE * dirInEcl[2],
+        ];
+      }
+
+      const precessionCircleN = [];
+      const precessionCircleS = [];
+      for (let i = 0; i <= 120; i++) {
+        const yr = 2000 + (i / 120) * PRECESSION_PERIOD;
+        precessionCircleN.push(getPrecessionPoleVec(yr, true));
+        precessionCircleS.push(getPrecessionPoleVec(yr, false));
+      }
+
+      const EPOCH_MARKS = [-10000, -6000, -2000, 2000, 6000, 10000, 14000];
+      const epochPointsN = EPOCH_MARKS.map((yr) => ({
+        label: yr > 0 ? `+${yr}` : `${yr}`,
+        vec: getPrecessionPoleVec(yr, true),
+      }));
+      const epochPointsS = EPOCH_MARKS.map((yr) => ({
+        label: yr > 0 ? `+${yr}` : `${yr}`,
+        vec: getPrecessionPoleVec(yr, false),
+      }));
+
+      // Camera Basis & Stereographic Projection
+      function buildCameraBasis(yaw, pitch) {
+        const cp = Math.cos(pitch);
+        const sp = Math.sin(pitch);
+        const cy = Math.cos(yaw);
+        const sy = Math.sin(yaw);
+
+        const f = [cp * cy, cp * sy, sp];
+        let rx = sy;
+        let ry = -cy;
+        let rz = 0;
+        const rLen = Math.hypot(rx, ry, rz) || 1;
+        const r = [rx / rLen, ry / rLen, rz / rLen];
+        const u = [
+          r[1] * f[2] - r[2] * f[1],
+          r[2] * f[0] - r[0] * f[2],
+          r[0] * f[1] - r[1] * f[0],
+        ];
+        return { f, r, u };
+      }
+
+      function projectVec(v, basis, cx, cy, focal) {
+        const dotF = v[0] * basis.f[0] + v[1] * basis.f[1] + v[2] * basis.f[2];
+        if (dotF <= -0.82) return null;
+        const dotR = v[0] * basis.r[0] + v[1] * basis.r[1] + v[2] * basis.r[2];
+        const dotU = v[0] * basis.u[0] + v[1] * basis.u[1] + v[2] * basis.u[2];
+        const denom = 1.0 + dotF;
+        if (denom <= 0.05) return null;
+        const k = 2.0 / denom;
+        return {
+          x: cx + dotR * k * focal,
+          y: cy - dotU * k * focal,
+          dotF,
+          k,
+        };
+      }
+
+      // Resize Canvas cleanly to viewport-stage container
+      let viewW = 800;
+      let viewH = 600;
+      function resizeCanvas() {
+        const rect = stage.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        viewW = Math.max(100, rect.width);
+        viewH = Math.max(100, rect.height);
+        canvas.width = Math.round(viewW * dpr);
+        canvas.height = Math.round(viewH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      function formatYear(yr) {
+        const step = state.horizon >= 500000 ? 500 : 100;
+        const rounded = Math.round(yr / step) * step;
+        if (Math.abs(yr - 2026) <= step * 0.6) return '現在（西暦 2026 年）';
+        if (rounded < 0) return `紀元前 ${Math.abs(rounded).toLocaleString()} 年`;
+        return `西暦 ${rounded.toLocaleString()} 年`;
+      }
+
+      function formatHorizonShort(h) {
+        return `${Math.round(h / 10000)}万年`;
+      }
+
+      function syncHUD() {
+        els.yearDisplay.textContent = formatYear(state.year);
+        els.fovDisplay.textContent = `FOV ${Math.round(state.fov)}°`;
+        els.timeSlider.min = -state.horizon;
+        els.timeSlider.max = state.horizon;
+        els.timeSlider.step = state.horizon >= 500000 ? 500 : state.horizon >= 250000 ? 250 : 100;
+        els.timeSlider.value = Math.round(state.year);
+        els.minYearLabel.textContent = `-${formatHorizonShort(state.horizon)}`;
+        els.maxYearLabel.textContent = `+${formatHorizonShort(state.horizon)}`;
+        els.btnPlay.textContent = state.isPlaying ? '⏸ 一時停止' : '▶ 再生';
+
+        if (state.horizon === 100000) {
+          els.horizonBadge.textContent = '高精度・直線外挿スイートスポット (±10万年)';
+          els.horizonBadge.className = 'horizon-note';
+        } else if (state.horizon === 250000) {
+          els.horizonBadge.textContent = '拡張ビジュアル探索 (±25万年：距離誤差が拡大)';
+          els.horizonBadge.className = 'horizon-note warn';
+        } else {
+          els.horizonBadge.textContent = '銀河軌道湾曲・誤差増幅デモ (±50万年：直線外挿限界超)';
+          els.horizonBadge.className = 'horizon-note extreme';
+        }
+
+        els.btnLines.classList.toggle('active', state.showLines);
+        els.btnLabels.classList.toggle('active', state.showLabels);
+        els.btnPrecession.classList.toggle('active', state.showPrecession);
+        els.btnMilkyWay.classList.toggle('active', state.showMilkyWay);
+        els.btnSupernovae.classList.toggle('active', state.showSupernovae);
+      }
+
+      // Main Render Loop
+      function render(dtSec) {
+        state.animPhase += dtSec;
+        if (state.isPlaying) {
+          state.year += state.playSpeed * dtSec;
+          if (state.year > state.horizon) {
+            state.year = state.horizon;
+            state.isPlaying = false;
+          }
+          syncHUD();
+        }
+
+        const w = viewW;
+        const h = viewH;
+        const cx = w * 0.5;
+        const cy = h * 0.5;
+        const halfMinDim = Math.min(w, h) * 0.5;
+        const halfFovRad = (state.fov * 0.5) * DEG2RAD;
+        const focal = halfMinDim / (2.0 * Math.tan(halfFovRad * 0.5));
+        const basis = buildCameraBasis(state.yaw, state.pitch);
+
+        // 1. Deep Cosmic Sky
+        ctx.fillStyle = '#03050c';
+        ctx.fillRect(0, 0, w, h);
+
+        // 2. Faint Whitish Milky Way Band & Dark Rift
+        if (state.showMilkyWay) {
+          ctx.save();
+          for (let i = 0; i < mwClouds.length; i++) {
+            const c = mwClouds[i];
+            const p = projectVec(c.vec, basis, cx, cy, focal);
+            if (!p || p.dotF < 0.05) continue;
+            const rPx = c.angRad * focal * p.k;
+            if (p.x + rPx < -40 || p.x - rPx > w + 40 || p.y + rPx < -40 || p.y - rPx > h + 40) continue;
+
+            const fade = Math.min(1, (p.dotF - 0.05) * 3.0);
+            ctx.globalAlpha = c.alpha * fade;
+            const grad = ctx.createRadialGradient(p.x, p.y, rPx * 0.05, p.x, p.y, rPx);
+            if (c.warm) {
+              grad.addColorStop(0, 'rgba(255, 250, 242, 1)');
+              grad.addColorStop(0.5, 'rgba(235, 240, 252, 0.42)');
+            } else {
+              grad.addColorStop(0, 'rgba(240, 247, 255, 1)');
+              grad.addColorStop(0.5, 'rgba(212, 228, 250, 0.38)');
+            }
+            grad.addColorStop(1, 'rgba(200, 220, 245, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, rPx, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          for (let i = 0; i < mwRifts.length; i++) {
+            const r = mwRifts[i];
+            const p = projectVec(r.vec, basis, cx, cy, focal);
+            if (!p || p.dotF < 0.08) continue;
+            const rPx = r.angRad * focal * p.k;
+            if (p.x + rPx < -30 || p.x - rPx > w + 30 || p.y + rPx < -30 || p.y - rPx > h + 30) continue;
+
+            ctx.globalAlpha = r.alpha * Math.min(1, p.dotF * 2.2);
+            const rGrad = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, rPx);
+            rGrad.addColorStop(0, 'rgba(3, 5, 12, 0.92)');
+            rGrad.addColorStop(0.6, 'rgba(3, 5, 12, 0.45)');
+            rGrad.addColorStop(1, 'rgba(3, 5, 12, 0)');
+            ctx.fillStyle = rGrad;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, rPx, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // 3. Background Stars
+        ctx.save();
+        for (let i = 0; i < bgStars.length; i++) {
+          const bs = bgStars[i];
+          const p = projectVec(bs.vec, basis, cx, cy, focal);
+          if (!p || p.dotF < 0.0) continue;
+          if (p.x < -5 || p.x > w + 5 || p.y < -5 || p.y > h + 5) continue;
+          ctx.fillStyle = `rgba(226, 238, 255, ${bs.alpha.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, bs.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // 4. Precession Circles & Celestial Poles
+        if (state.showPrecession) {
+          ctx.save();
+          [precessionCircleN, precessionCircleS].forEach((circle) => {
+            ctx.strokeStyle = 'rgba(251, 191, 36, 0.58)';
+            ctx.lineWidth = 1.4;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            let started = false;
+            for (let i = 0; i < circle.length; i++) {
+              const p = projectVec(circle[i], basis, cx, cy, focal);
+              if (!p || p.dotF < 0.05) {
+                started = false;
+                continue;
+              }
+              if (!started) {
+                ctx.moveTo(p.x, p.y);
+                started = true;
+              } else {
+                ctx.lineTo(p.x, p.y);
+              }
+            }
+            ctx.stroke();
+          });
+          ctx.setLineDash([]);
+
+          ctx.font = '10px monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          [epochPointsN, epochPointsS].forEach((pts) => {
+            pts.forEach((ep) => {
+              const p = projectVec(ep.vec, basis, cx, cy, focal);
+              if (!p || p.dotF < 0.15) return;
+              if (p.x < -30 || p.x > w + 30 || p.y < -30 || p.y > h + 30) return;
+              ctx.fillStyle = 'rgba(253, 224, 71, 0.8)';
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.fillText(ep.label, p.x, p.y - 10);
+            });
+          });
+
+          [
+            { vec: enp, label: '黄道北極' },
+            { vec: esp, label: '黄道南極' },
+          ].forEach((ep) => {
+            const p = projectVec(ep.vec, basis, cx, cy, focal);
+            if (!p || p.dotF < 0.15) return;
+            ctx.strokeStyle = 'rgba(248, 113, 113, 0.65)';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(p.x - 5, p.y);
+            ctx.lineTo(p.x + 5, p.y);
+            ctx.moveTo(p.x, p.y - 5);
+            ctx.lineTo(p.x, p.y + 5);
+            ctx.stroke();
+            if (state.showLabels) {
+              ctx.fillStyle = 'rgba(252, 165, 165, 0.78)';
+              ctx.font = '10px sans-serif';
+              ctx.fillText(ep.label, p.x, p.y + 12);
+            }
+          });
+
+          [
+            { vec: getPrecessionPoleVec(state.year, true), label: '天の北極' },
+            { vec: getPrecessionPoleVec(state.year, false), label: '天の南極' },
+          ].forEach((cp) => {
+            const p = projectVec(cp.vec, basis, cx, cy, focal);
+            if (!p || p.dotF < 0.08) return;
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 2.0;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 8, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(p.x - 12, p.y);
+            ctx.lineTo(p.x + 12, p.y);
+            ctx.moveTo(p.x, p.y - 12);
+            ctx.lineTo(p.x, p.y + 12);
+            ctx.stroke();
+
+            ctx.fillStyle = '#fca5a5';
+            ctx.font = 'bold 11px sans-serif';
+            ctx.fillText(cp.label, p.x, p.y + 17);
+          });
+          ctx.restore();
+        }
+
+        // 5. Update 3D Linear Extrapolation Positions for Real Stars
+        const dtYr = state.year - 2000.0;
+        for (let i = 0; i < stars.length; i++) {
+          const s = stars[i];
+          const xt = s.x0 + s.vx * dtYr;
+          const yt = s.y0 + s.vy * dtYr;
+          const zt = s.z0 + s.vz * dtYr;
+          const d = Math.hypot(xt, yt, zt) || 1;
+          const unit = [xt / d, yt / d, zt / d];
+
+          s.exploded = Boolean(s.linkedSN && state.showSupernovae && state.year >= s.linkedSN.year);
+
+          const p = projectVec(unit, basis, cx, cy, focal);
+          if (!p || p.dotF < 0.0) {
+            s.visible = false;
+          } else {
+            s.visible = true;
+            s.px = p.x;
+            s.py = p.y;
+          }
+        }
+
+        // 6. Constellation Lines
+        if (state.showLines) {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.44)';
+          ctx.lineWidth = 1.25;
+          ctx.beginPath();
+          for (let i = 0; i < CONSTELLATION_LINES.length; i++) {
+            const [idA, idB] = CONSTELLATION_LINES[i];
+            const a = starMap.get(idA);
+            const b = starMap.get(idB);
+            if (!a || !b || !a.visible || !b.visible) continue;
+            if (a.exploded || b.exploded) continue;
+            if (Math.hypot(a.px - b.px, a.py - b.py) > w * 0.85) continue;
+            ctx.moveTo(a.px, a.py);
+            ctx.lineTo(b.px, b.py);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 7. Real Hipparcos Stars & Labels
+        ctx.save();
+        for (let i = 0; i < stars.length; i++) {
+          const s = stars[i];
+          if (!s.visible || s.exploded) continue;
+          if (s.px < -40 || s.px > w + 40 || s.py < -40 || s.py > h + 40) continue;
+
+          const magRadius = Math.max(1.8, Math.min(6.2, (5.2 - s.vmag) * 0.85 + 2.2));
+          if (s.vmag < 2.2) {
+            const haloR = magRadius * 2.8;
+            const g = ctx.createRadialGradient(s.px, s.py, 0.5, s.px, s.py, haloR);
+            g.addColorStop(0, s.color);
+            g.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.globalAlpha = 0.42;
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(s.px, s.py, haloR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1.0;
+          }
+
+          ctx.fillStyle = s.color;
+          ctx.beginPath();
+          ctx.arc(s.px, s.py, magRadius, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (state.showLabels && (s.vmag <= 3.7 || s.id === 'barnard' || s.id === 'garnet' || s.id === 'eta_car' || s.id === 'rho_cas' || s.id === 'sigma_oct')) {
+            ctx.fillStyle = s.id === 'barnard' ? '#fda4af' : 'rgba(226, 232, 240, 0.88)';
+            ctx.font = s.vmag <= 1.5 ? 'bold 11px sans-serif' : '10px sans-serif';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(s.name, s.px + magRadius + 4, s.py - 2);
+          }
+        }
+        ctx.restore();
+
+        // 8. Historical & Future Estimated Supernovae
+        if (state.showSupernovae) {
+          ctx.save();
+          for (let i = 0; i < SUPERNOVAE.length; i++) {
+            const sn = SUPERNOVAE[i];
+            const elapsed = state.year - sn.year;
+            if (elapsed < -450 || elapsed > 28000) continue;
+
+            let p;
+            if (sn.starId && starMap.has(sn.starId)) {
+              const prog = starMap.get(sn.starId);
+              if (!prog.visible) continue;
+              p = { x: prog.px, y: prog.py, dotF: 0.8 };
+            } else {
+              p = projectVec(raDecToVec(sn.ra, sn.dec), basis, cx, cy, focal);
+              if (!p || p.dotF < 0.05) continue;
+            }
+
+            if (p.x < -80 || p.x > w + 80 || p.y < -80 || p.y > h + 80) continue;
+
+            if (elapsed < 0) {
+              if (sn.future && state.showLabels) {
+                const pulse = 0.45 + 0.35 * Math.sin(state.animPhase * 5);
+                ctx.strokeStyle = `rgba(251, 113, 133, ${pulse.toFixed(2)})`;
+                ctx.lineWidth = 1.2;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 11, 0, Math.PI * 2);
+                ctx.stroke();
+              }
+              continue;
+            }
+
+            const ageNorm = Math.min(1, elapsed / 28000);
+            const flashStrength = Math.exp(-elapsed / 450);
+            const shellRadius = 8 + Math.pow(ageNorm, 0.55) * 44;
+            const ringAlpha = Math.max(0.14, 0.85 * Math.exp(-elapsed / 7000));
+
+            ctx.strokeStyle = sn.future
+              ? `rgba(251, 113, 133, ${ringAlpha.toFixed(2)})`
+              : `rgba(56, 189, 248, ${ringAlpha.toFixed(2)})`;
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, shellRadius, 0, Math.PI * 2);
+            ctx.stroke();
+
+            const nebGrad = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, shellRadius);
+            nebGrad.addColorStop(0, `rgba(255, 250, 235, ${(0.75 * flashStrength + 0.08).toFixed(2)})`);
+            nebGrad.addColorStop(0.55, sn.future ? 'rgba(244, 63, 94, 0.16)' : 'rgba(56, 189, 248, 0.16)');
+            nebGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = nebGrad;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, shellRadius, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (flashStrength > 0.15) {
+              const spikeLen = 18 + 38 * flashStrength;
+              ctx.strokeStyle = `rgba(255, 253, 240, ${(0.9 * flashStrength).toFixed(2)})`;
+              ctx.lineWidth = 1.6;
+              ctx.beginPath();
+              ctx.moveTo(p.x - spikeLen, p.y);
+              ctx.lineTo(p.x + spikeLen, p.y);
+              ctx.moveTo(p.x, p.y - spikeLen);
+              ctx.lineTo(p.x, p.y + spikeLen);
+              ctx.stroke();
+            }
+
+            if (state.showLabels) {
+              ctx.fillStyle = sn.future ? '#fda4af' : '#7dd3fc';
+              ctx.font = 'bold 10px sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText(sn.name, p.x, p.y - shellRadius - 5);
+            }
+          }
+          ctx.restore();
+        }
+      }
+
+      // Mouse & Touch Camera Drag + Zoom
+      canvas.addEventListener('mousedown', (e) => {
+        state.isDragging = true;
+        state.lastX = e.clientX;
+        state.lastY = e.clientY;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!state.isDragging) return;
+        const dx = e.clientX - state.lastX;
+        const dy = e.clientY - state.lastY;
+        state.lastX = e.clientX;
+        state.lastY = e.clientY;
+
+        const sens = (state.fov * DEG2RAD) / Math.min(viewW, viewH);
+        state.yaw = (state.yaw + dx * sens) % (Math.PI * 2);
+        state.pitch = Math.max(-Math.PI * 0.495, Math.min(Math.PI * 0.495, state.pitch + dy * sens));
+      });
+
+      window.addEventListener('mouseup', () => {
+        state.isDragging = false;
+      });
+
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        state.fov = Math.max(20, Math.min(110, state.fov + e.deltaY * 0.04));
+        syncHUD();
+      }, { passive: false });
+
+      canvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          state.isDragging = true;
+          state.lastX = e.touches[0].clientX;
+          state.lastY = e.touches[0].clientY;
+        } else if (e.touches.length === 2) {
+          state.isDragging = false;
+          state.pinchDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+        }
+      }, { passive: true });
+
+      canvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        if (e.touches.length === 1 && state.isDragging) {
+          const dx = e.touches[0].clientX - state.lastX;
+          const dy = e.touches[0].clientY - state.lastY;
+          state.lastX = e.touches[0].clientX;
+          state.lastY = e.touches[0].clientY;
+
+          const sens = (state.fov * DEG2RAD) / Math.min(viewW, viewH);
+          state.yaw = (state.yaw + dx * sens) % (Math.PI * 2);
+          state.pitch = Math.max(-Math.PI * 0.495, Math.min(Math.PI * 0.495, state.pitch + dy * sens));
+        } else if (e.touches.length === 2) {
+          const dist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          if (state.pinchDist > 0) {
+            const scale = state.pinchDist / Math.max(10, dist);
+            state.fov = Math.max(20, Math.min(110, state.fov * scale));
+            syncHUD();
+          }
+          state.pinchDist = dist;
+        }
+      }, { passive: false });
+
+      canvas.addEventListener('touchend', () => {
+        state.isDragging = false;
+        state.pinchDist = 0;
+      });
+
+      // UI Event Listeners
+      els.timeSlider.addEventListener('input', (e) => {
+        state.year = parseFloat(e.target.value);
+        syncHUD();
+      });
+
+      els.horizonSelect.addEventListener('change', (e) => {
+        state.horizon = parseInt(e.target.value, 10) || 100000;
+        if (state.year < -state.horizon) state.year = -state.horizon;
+        if (state.year > state.horizon) state.year = state.horizon;
+        syncHUD();
+      });
+
+      els.speedSelect.addEventListener('change', (e) => {
+        state.playSpeed = parseFloat(e.target.value) || 3000;
+      });
+
+      els.btnPlay.addEventListener('click', () => {
+        state.isPlaying = !state.isPlaying;
+        if (state.isPlaying && state.year >= state.horizon) {
+          state.year = -state.horizon;
+        }
+        syncHUD();
+      });
+
+      els.btnReset.addEventListener('click', () => {
+        state.isPlaying = false;
+        state.year = 2026;
+        syncHUD();
+      });
+
+      els.btnLines.addEventListener('click', () => {
+        state.showLines = !state.showLines;
+        syncHUD();
+      });
+
+      els.btnLabels.addEventListener('click', () => {
+        state.showLabels = !state.showLabels;
+        syncHUD();
+      });
+
+      els.btnPrecession.addEventListener('click', () => {
+        state.showPrecession = !state.showPrecession;
+        syncHUD();
+      });
+
+      els.btnMilkyWay.addEventListener('click', () => {
+        state.showMilkyWay = !state.showMilkyWay;
+        syncHUD();
+      });
+
+      els.btnSupernovae.addEventListener('click', () => {
+        state.showSupernovae = !state.showSupernovae;
+        syncHUD();
+      });
+
+      els.btnZoomIn.addEventListener('click', () => {
+        state.fov = Math.max(20, state.fov - 10);
+        syncHUD();
+      });
+
+      els.btnZoomOut.addEventListener('click', () => {
+        state.fov = Math.min(110, state.fov + 10);
+        syncHUD();
+      });
+
+      els.btnNorth.addEventListener('click', () => {
+        state.yaw = 270 * DEG2RAD;
+        state.pitch = 72 * DEG2RAD;
+      });
+
+      els.btnOrion.addEventListener('click', () => {
+        state.yaw = 85 * DEG2RAD;
+        state.pitch = 2 * DEG2RAD;
+      });
+
+      els.btnGc.addEventListener('click', () => {
+        state.yaw = 266 * DEG2RAD;
+        state.pitch = -29 * DEG2RAD;
+      });
+
+      els.btnCrux.addEventListener('click', () => {
+        state.yaw = 188 * DEG2RAD;
+        state.pitch = -62 * DEG2RAD;
+      });
+
+      els.snJump.addEventListener('change', (e) => {
+        const sn = SUPERNOVAE.find((item) => item.id === e.target.value);
+        if (!sn) return;
+        state.isPlaying = false;
+        if (Math.abs(sn.year) > state.horizon) {
+          state.horizon = Math.abs(sn.year) <= 250000 ? 250000 : 500000;
+          els.horizonSelect.value = String(state.horizon);
+        }
+        state.year = sn.year + 60;
+        state.yaw = sn.ra * DEG2RAD;
+        state.pitch = Math.max(-Math.PI * 0.48, Math.min(Math.PI * 0.48, sn.dec * DEG2RAD));
+        state.fov = 52;
+        syncHUD();
+      });
+
+      // Start Render Loop
+      let lastTs = performance.now();
+      function loop(now) {
+        const dtSec = Math.min(0.1, (now - lastTs) / 1000);
+        lastTs = now;
+        render(dtSec);
+        requestAnimationFrame(loop);
+      }
+
+      syncHUD();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
