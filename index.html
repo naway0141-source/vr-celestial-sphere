@@ -367,6 +367,46 @@
       box-shadow: 0 0 12px rgba(251, 191, 36, 0.9);
       cursor: pointer;
     }
+  #star-tooltip {
+      position: absolute;
+      z-index: 30;
+      display: none;
+      pointer-events: none;
+      background: rgba(7, 11, 24, 0.92);
+      border: 1px solid rgba(125, 211, 252, 0.45);
+      border-radius: 10px;
+      padding: 8px 11px;
+      color: #e2e8f0;
+      font-size: 12px;
+      line-height: 1.55;
+      max-width: 270px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    #star-tooltip .tt-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #f0f9ff;
+    }
+
+    #star-tooltip .tt-con {
+      font-size: 11px;
+      font-weight: 600;
+      color: #7dd3fc;
+      margin-left: 6px;
+    }
+
+    #star-tooltip .tt-row {
+      color: #cbd5e1;
+      white-space: nowrap;
+    }
+
+    #star-tooltip .tt-row b {
+      color: #ffffff;
+      font-weight: 700;
+    }
   </style>
 </head>
 <body>
@@ -374,6 +414,7 @@
     <!-- 360-Degree Celestial Sphere Viewport -->
     <div class="viewport-stage" id="viewport-stage">
       <canvas id="sky-canvas"></canvas>
+      <div id="star-tooltip"></div>
 
       <!-- Top Overlay HUD -->
       <div class="hud-top">
@@ -2399,6 +2440,8 @@
       const midVel = new Float32Array(MID_N * 3);
       const midSize = new Float32Array(MID_N);
       const midAlpha = new Float32Array(MID_N);
+      const midMag = new Float32Array(MID_N);
+      const midPick = new Float32Array(MID_N * 3); // screen x, y, current distance (pc); x=-9999 when off-screen
       function midU16(o) { return midRaw.charCodeAt(o) | (midRaw.charCodeAt(o + 1) << 8); }
       function midI16(o) { const v = midU16(o); return v > 32767 ? v - 65536 : v; }
       for (let i = 0; i < MID_N; i++) {
@@ -2428,6 +2471,7 @@
         midVel[i * 3 + 1] = vRad * uy + vRa * cosRa + vDec * -sinDec * sinRa;
         midVel[i * 3 + 2] = vRad * uz + vDec * cosDec;
         midSize[i] = mag < 5.0 ? 2.2 : mag < 5.7 ? 1.8 : mag < 6.1 ? 1.45 : 1.15;
+        midMag[i] = mag;
         midAlpha[i] = Math.min(0.95, 0.12 + 0.75 * Math.pow(10, -0.4 * (mag - 5.5)));
       }
 
@@ -2646,6 +2690,7 @@
             const i0 = MID_BOUNDS[b];
             const i1 = MID_BOUNDS[b + 1];
             for (let i = i0; i < i1; i++) {
+              midPick[i * 3] = -9999;
               const xt = midPos[i * 3] + midVel[i * 3] * dtYrM;
               const yt = midPos[i * 3 + 1] + midVel[i * 3 + 1] * dtYrM;
               const zt = midPos[i * 3 + 2] + midVel[i * 3 + 2] * dtYrM;
@@ -2661,6 +2706,9 @@
               if (x < -4 || x > w + 4) continue;
               const y = cy - (vx * basis.u[0] + vy * basis.u[1] + vz * basis.u[2]) * k * focal;
               if (y < -4 || y > h + 4) continue;
+              midPick[i * 3] = x;
+              midPick[i * 3 + 1] = y;
+              midPick[i * 3 + 2] = dd;
               const s = midSize[i];
               ctx.globalAlpha = midAlpha[i];
               ctx.fillRect(x - s * 0.5, y - s * 0.5, s, s);
@@ -2793,6 +2841,7 @@
           const yt = s.y0 + s.vy * dtYr;
           const zt = s.z0 + s.vz * dtYr;
           const d = Math.hypot(xt, yt, zt) || 1;
+          s.curDist = d;
           const unit = [xt / d, yt / d, zt / d];
 
           s.exploded = Boolean(s.linkedSN && state.showSupernovae && state.year >= s.linkedSN.year);
@@ -2953,6 +3002,9 @@
           }
           ctx.restore();
         }
+
+        // 9. Hover / Tap Star Info Tooltip
+        updateHover();
       }
 
       // Mouse & Touch Camera Drag + Zoom
@@ -3133,6 +3185,150 @@
         state.fov = 52;
         syncHUD();
       });
+
+
+      // ---------- Hover / Tap Star Info ----------
+      const CONST_JP = { Boo: 'うしかい座', CMa: 'おおいぬ座', Car: 'りゅうこつ座', Cas: 'カシオペヤ座', Cen: 'ケンタウルス座', Cep: 'ケフェウス座', Cru: 'みなみじゅうじ座', Cyg: 'はくちょう座', Dra: 'りゅう座', Gem: 'ふたご座', Leo: 'しし座', Lyr: 'こと座', Oct: 'はちぶんぎ座', Oph: 'へびつかい座', Ori: 'オリオン座', Pup: 'とも座', Sco: 'さそり座', Sgr: 'いて座', Tau: 'おうし座', UMa: 'おおぐま座', UMi: 'こぐま座', Vir: 'おとめ座' };
+      const tooltipEl = document.getElementById('star-tooltip');
+      let hoverPos = null;
+      let hoverTarget = null;
+      let hoverSticky = false;
+
+      function fmtN(x, digits) {
+        return x.toLocaleString('ja-JP', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+      }
+
+      function pickStar(mx, my) {
+        let best = null;
+        let bestD2 = 18 * 18;
+        for (let i = 0; i < stars.length; i++) {
+          const s = stars[i];
+          if (!s.visible || s.exploded) continue;
+          const dx = s.px - mx;
+          const dy = s.py - my;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < bestD2) { bestD2 = d2; best = { kind: 'named', star: s }; }
+        }
+        if (best) return best;
+        bestD2 = 11 * 11;
+        for (let i = 0; i < MID_N; i++) {
+          const x = midPick[i * 3];
+          if (x < -100) continue;
+          const dx = x - mx;
+          const dy = midPick[i * 3 + 1] - my;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < bestD2) { bestD2 = d2; best = { kind: 'mid', idx: i }; }
+        }
+        return best;
+      }
+
+      function targetPos(t) {
+        if (t.kind === 'named') {
+          const s = t.star;
+          return s.visible && !s.exploded ? { x: s.px, y: s.py } : null;
+        }
+        const x = midPick[t.idx * 3];
+        return x < -100 ? null : { x, y: midPick[t.idx * 3 + 1] };
+      }
+
+      function targetHTML(t) {
+        const dtYr = state.year - 2000.0;
+        if (t.kind === 'named') {
+          const s = t.star;
+          const dist0 = Math.hypot(s.x0, s.y0, s.z0) || 1;
+          const curD = s.curDist || dist0;
+          const curMag = s.vmag + 5 * Math.log10(curD / dist0);
+          const ux = (s.x0 + s.vx * dtYr) / curD;
+          const uy = (s.y0 + s.vy * dtYr) / curD;
+          const uz = (s.z0 + s.vz * dtYr) / curD;
+          const vr = s.vx * ux + s.vy * uy + s.vz * uz;
+          const vtx = s.vx - vr * ux;
+          const vty = s.vy - vr * uy;
+          const vtz = s.vz - vr * uz;
+          const vtan = Math.hypot(vtx, vty, vtz);
+          const pmMas = (vtan / curD) / MAS_TO_RAD;
+          const speed = Math.hypot(s.vx, s.vy, s.vz) * PC_TO_KM / SEC_PER_YR;
+          const ly = curD * 3.26156;
+          const con = CONST_JP[s.con] ? `<span class="tt-con">${CONST_JP[s.con]}</span>` : '';
+          return `<div class="tt-title">${s.name}${con}</div>` +
+            `<div class="tt-row">等級 <b>${fmtN(curMag, 1)}</b> ・ 距離 <b>${ly >= 100 ? fmtN(ly, 0) : fmtN(ly, 1)}</b> 光年</div>` +
+            `<div class="tt-row">固有運動 <b>${pmMas >= 1000 ? fmtN(pmMas, 0) : fmtN(pmMas, 1)}</b> mas/年 ・ 速度 <b>${fmtN(speed, 1)}</b> km/s</div>`;
+        }
+        const i = t.idx;
+        const dist0 = Math.hypot(midPos[i * 3], midPos[i * 3 + 1], midPos[i * 3 + 2]) || 1;
+        const curD = midPick[i * 3 + 2] || dist0;
+        const curMag = midMag[i] + 5 * Math.log10(curD / dist0);
+        const speed = Math.hypot(midVel[i * 3], midVel[i * 3 + 1], midVel[i * 3 + 2]) * PC_TO_KM / SEC_PER_YR;
+        const ly = curD * 3.26156;
+        return `<div class="tt-title">名称未登録の星</div>` +
+          `<div class="tt-row">等級 <b>${fmtN(curMag, 1)}</b> ・ 距離 <b>${ly >= 100 ? fmtN(ly, 0) : fmtN(ly, 1)}</b> 光年</div>` +
+          `<div class="tt-row">速度 <b>${fmtN(speed, 1)}</b> km/s ・ ヒッパルコス星表</div>`;
+      }
+
+      function updateHover() {
+        if (!hoverPos || state.isDragging) {
+          tooltipEl.style.display = 'none';
+          if (state.isDragging) { hoverTarget = null; hoverSticky = false; }
+          return;
+        }
+        let t = hoverTarget;
+        if (t) {
+          const p = targetPos(t);
+          if (!p || Math.hypot(p.x - hoverPos.x, p.y - hoverPos.y) > 56) t = null;
+        }
+        if (!t) t = pickStar(hoverPos.x, hoverPos.y);
+        hoverTarget = t;
+        if (!t) {
+          tooltipEl.style.display = 'none';
+          canvas.style.cursor = '';
+          return;
+        }
+        const p = targetPos(t);
+        if (!p) { tooltipEl.style.display = 'none'; return; }
+        tooltipEl.innerHTML = targetHTML(t);
+        tooltipEl.style.display = 'block';
+        const tw = tooltipEl.offsetWidth;
+        const th = tooltipEl.offsetHeight;
+        let tx = p.x + 16;
+        let ty = p.y - th - 12;
+        if (tx + tw > viewW - 6) tx = p.x - tw - 16;
+        if (ty < 6) ty = p.y + 18;
+        tooltipEl.style.left = `${tx}px`;
+        tooltipEl.style.top = `${ty}px`;
+        canvas.style.cursor = 'pointer';
+      }
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (e.pointerType === 'touch') return;
+        const r = canvas.getBoundingClientRect();
+        hoverPos = { x: e.clientX - r.left, y: e.clientY - r.top };
+        hoverSticky = false;
+      });
+      canvas.addEventListener('pointerleave', () => {
+        if (!hoverSticky) { hoverPos = null; hoverTarget = null; }
+      });
+      canvas.addEventListener('mousedown', () => { hoverSticky = false; hoverTarget = null; });
+
+      let tapStart = null;
+      canvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          tapStart = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: performance.now() };
+        }
+      }, { passive: true });
+      canvas.addEventListener('touchend', (e) => {
+        if (!tapStart) return;
+        const tc = e.changedTouches[0];
+        const moved = Math.hypot(tc.clientX - tapStart.x, tc.clientY - tapStart.y);
+        const dt = performance.now() - tapStart.t;
+        tapStart = null;
+        if (moved < 9 && dt < 350) {
+          const r = canvas.getBoundingClientRect();
+          hoverPos = { x: tc.clientX - r.left, y: tc.clientY - r.top };
+          hoverSticky = true;
+          hoverTarget = pickStar(hoverPos.x, hoverPos.y);
+          if (!hoverTarget) hoverPos = null;
+        }
+      }, { passive: true });
 
       // Start Render Loop
       let lastTs = performance.now();
