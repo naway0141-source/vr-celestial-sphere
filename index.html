@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>宇宙VR・360°全球星空シミュレータ（歳差運動 × 固有運動 × 超新星）</title>
+  <title>宇宙VR・360°全球星空シミュレータ | Celestial Sphere VR — Precession × Proper Motion × Supernovae</title>
   <style>
 * {
       box-sizing: border-box;
@@ -429,6 +429,7 @@
           <button id="btn-precession" class="pill-btn amber active" type="button">歳差円</button>
           <button id="btn-milkyway" class="pill-btn active" type="button">天の川</button>
           <button id="btn-supernovae" class="pill-btn rose active" type="button">超新星</button>
+          <button id="btn-lang" class="pill-btn" type="button">🌐 EN</button>
         </div>
 
         <div class="hud-group">
@@ -508,6 +509,15 @@
       const canvas = document.getElementById('sky-canvas');
       const ctx = canvas.getContext('2d');
 
+      // ---- i18n (JA/EN) ----
+      let LANG = 'ja';
+      const STAR_NAME_EN = {"dubhe":"Dubhe","merak":"Merak","phecda":"Phecda","megrez":"Megrez","alioth":"Alioth","mizar":"Mizar","alkaid":"Alkaid","polaris":"Polaris","yildun":"Yildun","eps_umi":"Epsilon Ursae Minoris","zeta_umi":"Zeta Ursae Minoris","kochab":"Kochab","pherkad":"Pherkad","eta_umi":"Eta Ursae Minoris","eltanin":"Eltanin","rastaban":"Rastaban","kuma":"Kuma","grumium":"Grumium","altais":"Altais","aldhibah":"Aldhibah","eta_dra":"Eta Draconis","theta_dra":"Theta Draconis","edasich":"Edasich","thuban":"Thuban","kappa_dra":"Kappa Draconis","giausar":"Giausar","alderamin":"Alderamin","alfirk":"Alfirk","errai":"Errai","iota_cep":"Iota Cephei","zeta_cep":"Zeta Cephei","garnet":"Garnet Star","schedar":"Schedar","caph":"Caph","gamma_cas":"Gamma Cassiopeiae","ruchbah":"Ruchbah","segin":"Segin","rho_cas":"Rho Cassiopeiae","deneb":"Deneb","sadr":"Sadr","albireo":"Albireo","gienah_cyg":"Gienah","fawaris":"Fawaris","vega":"Vega","sheliak":"Sheliak","sulafat":"Sulafat","betelgeuse":"Betelgeuse","rigel":"Rigel","bellatrix":"Bellatrix","mintaka":"Mintaka","alnilam":"Alnilam","alnitak":"Alnitak","saiph":"Saiph","sirius":"Sirius","adhara":"Adara","wezen":"Wezen","aldebaran":"Aldebaran","elnath":"Elnath","castor":"Castor","pollux":"Pollux","regulus":"Regulus","algieba":"Algieba","denebola":"Denebola","spica":"Spica","arcturus":"Arcturus","antares":"Antares","shaula":"Shaula","sargas":"Sargas","kaus_aus":"Kaus Australis","nunki":"Nunki","acrux":"Acrux","mimosa":"Mimosa","gacrux":"Gacrux","imai":"Imai","alpha_cen":"Alpha Centauri","hadar":"Hadar","canopus":"Canopus","miaplacidus":"Miaplacidus","sigma_oct":"Polaris Australis","psi_uma":"Psi Ursae Majoris","tania_australis":"Tania Australis","talitha":"Talitha","the_uma":"Theta Ursae Majoris","muscida":"Muscida","tania_borealis":"Tania Borealis","kap_uma":"Kappa Ursae Majoris","f23_uma":"h Ursae Majoris","chi_uma":"Alkaphrah","ups_uma":"Upsilon Ursae Majoris","phi_uma":"Phi Ursae Majoris","chi_dra":"chi Draconis","eps_dra":"Tyl","tau_dra":"Tau Draconis","zet_cyg":"Zeta Cygni","iot2_cyg":"Iota Cygni","kap_cyg":"Kappa Cygni","eta_cyg":"Eta Cygni","mu2_cyg":"Mu-2 Cygni","del2_lyr":"Delta-2 Lyrae","zet1_lyr":"Zeta-1 Lyrae","pi3_ori":"Tabit ","meissa":"Meissa","pi4_ori":"Pi-4 Orionis","mu_ori":"Mu Orionis","pi2_ori":"Pi-2 Orionis","chi1_ori":"Chi-1 Orionis","nu_ori":"Nu Orionis","xi_ori":"Xi Orionis","pi6_ori":"Pi-6 Orionis","pi1_ori":"Pi-1 Orionis","chi2_ori":"Chi-2 Orionis","f69_ori":"f1 Orionis","f5_ori":"5 Orionis","mirzam":"Mirzam","aludra":"Aludra","furud":"Furud","omi2_cma":"Omicron-2 Canis Majoris","sig_cma":"Sigma Canis Majoris","kap_cma":"Kappa Canis Majoris","nu2_cma":"Nu-2 Canis Majoris","ome_cma":"Omega Canis Majoris","the_cma":"Theta Canis Majoris","muliphein":"Muliphein","iot_cma":"Iota Canis Majoris","xi2_cma":"Xi-2 Canis Majoris","hr2583":"HR 2583","zet_tau":"Zeta Tauri","the2_tau":"Theta-2 Tauri","lam_tau":"Lambda Tauri","eps_tau":"Ain","omi_tau":"Omicron Tauri","atlas":"Atlas","gam_tau":"Hyadum I","del1_tau":"Hyadum II","tau_tau":"Tau Tauri","del3_tau":"Delta-3 Tauri","alhena":"Alhena","tejat":"Tejat Posterior","mebsuta":"Mebsuta","propus":"Propus","xi_gem":"Alzirr","wasat":"Wasat","kap_gem":"Kappa Geminorum","lam_gem":"Lambda Geminorum","the_gem":"Theta Geminorum","iot_gem":"Iota Geminorum","mekbuda":"Mekbuda","ups_gem":"Upsilon Geminorum","nu_gem":"Nu Geminorum","f1_gem":"1 Geminorum","tau_gem":"Tau Geminorum","zosma":"Zosma","raselased":"Raselased","chertan":"Chertan","adhafera":"Adhafera","eta_leo":"Eta Leonis","rasalas":"Rasalas","porrima":"Porrima","vindemiatrix":"Vindemiatrix","zet_vir":"Heze","minelauva":"Minelauva","f109_vir":"109 Virginis","mu_vir":"Rijl al Awwa","eta_vir":"Zaniah","nu_vir":"Nu Virginis","iot_vir":"Syrma","kap_vir":"Kappa Virginis","tau_vir":"Tau Virginis","izar":"Izar","muphrid":"Mufrid","gam_boo":"Seginus","del_boo":"Princeps","nekkar":"Nekkar","rho_boo":"Rho Bootis","zet_boo":"Zeta Bootis","ups_boo":"Upsilon Bootis","dschubba":"Dschubba","wei":"Wei","kap_sco":"Kappa Scorpii","acrab":"Acrab","tau_sco":"Paikauhale","pi_sco":"Pi Scorpii","iot1_sco":"Iota-1 Scorpii","mu1_sco":"Mu-1 Scorpii","eta_sco":"Eta Scorpii","zet1_sco":"Zeta-1 Scorpii","ascella":"Ascella","kaus_media":"Kaus Media","kaus_borealis":"Kaus Borealis","alnasl":"Alnasl","eta_sgr":"Eta Sagittarii","phi_sgr":"Phi Sagittarii","tau_sgr":"Tau Sagittarii","xi2_sgr":"Xi-2 Sagittarii","omi_sgr":"Omicron Sagittarii","mu_sgr":"Polis","rho1_sgr":"Rho-1 Sagittarii","rukbat":"Rukbat","iot_sgr":"Iota Sagittarii","bet2_sgr":"Arkab Posterior","the1_sgr":"Theta-1 Sagittarii","f62_sgr":"Terebellum","f3_sgr":"X Sagittarii","f43_sgr":"d Sagittarii","f51_sgr":"h1 Sagittarii","rasalhague":"Rasalhague","sabik":"Sabik","zet_oph":"Zeta Ophiuchi","cebalrai":"Cebalrai","kap_oph":"Kappa Ophiuchi","yed_posterior":"Yed Posterior","f51_oph":"c Ophiuchi","menkent":"Menkent","gam_cen":"Gamma Centauri","eps_cen":"Epsilon Centauri","eta_cen":"Eta Centauri","zet_cen":"Zeta Centauri","del_cen":"Delta Centauri","iot_cen":"Iota Centauri","lam_cen":"Lambda Centauri","kap_cen":"Kappa Centauri","nu_cen":"Nu Centauri","mu_cen":"Mu Centauri","ups1_cen":"Upsilon-1 Centauri","d_cen":"d Centauri","sig_cen":"Sigma Centauri","a_cen":"A Centauri","avior":"Avior","naos":"Naos","aspidiske":"Aspidiske","the_car":"Theta Carinae","nu_car":"Nu Carinae","ome_car":"Omega Carinae","q_car":"q Carinae","a_car":"a Carinae","u_car":"u Carinae","s_car":"s Carinae","x_car":"x Carinae","d_car":"d Carinae","w_car":"w Carinae","nu_oct":"Nu Octantis","bet_oct":"Beta Octantis","del_oct":"Delta Octantis","barnard":"Barnard's Star","eta_car":"Eta Carinae"};
+      const CONST_EN = {"Boo":"Boötes","CMa":"Canis Major","Car":"Carina","Cas":"Cassiopeia","Cen":"Centaurus","Cep":"Cepheus","Cru":"Crux","Cyg":"Cygnus","Dra":"Draco","Gem":"Gemini","Leo":"Leo","Lyr":"Lyra","Oct":"Octans","Oph":"Ophiuchus","Ori":"Orion","Pup":"Puppis","Sco":"Scorpius","Sgr":"Sagittarius","Tau":"Taurus","UMa":"Ursa Major","UMi":"Ursa Minor","Vir":"Virgo"};
+      const SN_EN = {"cygnus_loop":"Cygnus Loop Supernova","vela_snr":"Vela Supernova Remnant","puppis_a":"Puppis A Supernova","sn185":"SN 185","sn1006":"SN 1006 (Lupus)","sn1054":"SN 1054 (Crab Nebula)","sn1181":"SN 1181","vela_jr":"Vela Jr Supernova","sn1572":"SN 1572 (Tycho's Star)","sn1604":"SN 1604 (Kepler's Star)","cas_a":"Cassiopeia A Supernova","sn1987a":"SN 1987A (Large Magellanic Cloud)","fut_betelgeuse":"Betelgeuse Supernova *fictional staging","fut_garnet":"Garnet Star Supernova *fictional staging","fut_etacar":"Eta Carinae Hypernova *fictional staging","fut_rhocas":"Rho Cassiopeiae Supernova *fictional staging","fut_antares":"Antares Supernova *fictional staging"};
+      function starDisplayName(s) { return LANG === 'en' ? (STAR_NAME_EN[s.id] || s.name) : s.name; }
+      function snDisplayName(sn) { return LANG === 'en' ? (SN_EN[sn.id] || sn.name) : sn.name; }
+
+
       const DEG2RAD = Math.PI / 180;
       const PRECESSION_PERIOD = 25772.0;
       const OBLIQUITY_RAD = 23.4392911 * DEG2RAD;
@@ -555,6 +565,7 @@
         btnPrecession: document.getElementById('btn-precession'),
         btnMilkyWay: document.getElementById('btn-milkyway'),
         btnSupernovae: document.getElementById('btn-supernovae'),
+        btnLang: document.getElementById('btn-lang'),
         snJump: document.getElementById('sn-jump'),
         btnZoomIn: document.getElementById('btn-zoom-in'),
         btnZoomOut: document.getElementById('btn-zoom-out'),
@@ -1012,7 +1023,7 @@
         const opt = document.createElement('option');
         opt.value = sn.id;
         const yrTxt = sn.year < 0 ? `BC${Math.abs(sn.year).toLocaleString()}` : `AD${sn.year.toLocaleString()}`;
-        opt.textContent = `${yrTxt} ${sn.name}`;
+        opt.textContent = `${yrTxt} ${snDisplayName(sn)}`;
         els.snJump.appendChild(opt);
       });
 
@@ -2589,12 +2600,18 @@
       function formatYear(yr) {
         const step = state.horizon >= 500000 ? 500 : 100;
         const rounded = Math.round(yr / step) * step;
+        if (LANG === 'en') {
+          if (Math.abs(yr - 2026) <= step * 0.6) return 'Now (2026 CE)';
+          if (rounded < 0) return `${Math.abs(rounded).toLocaleString()} BCE`;
+          return `${rounded.toLocaleString()} CE`;
+        }
         if (Math.abs(yr - 2026) <= step * 0.6) return '現在（西暦 2026 年）';
         if (rounded < 0) return `紀元前 ${Math.abs(rounded).toLocaleString()} 年`;
         return `西暦 ${rounded.toLocaleString()} 年`;
       }
 
       function formatHorizonShort(h) {
+        if (LANG === 'en') return `${Math.round(h / 1000)}k yrs`;
         return `${Math.round(h / 10000)}万年`;
       }
 
@@ -2607,16 +2624,16 @@
         els.timeSlider.value = Math.round(state.year);
         els.minYearLabel.textContent = `-${formatHorizonShort(state.horizon)}`;
         els.maxYearLabel.textContent = `+${formatHorizonShort(state.horizon)}`;
-        els.btnPlay.textContent = state.isPlaying ? '⏸ 一時停止' : '▶ 再生';
+        els.btnPlay.textContent = state.isPlaying ? (LANG === 'en' ? '⏸ Pause' : '⏸ 一時停止') : (LANG === 'en' ? '▶ Play' : '▶ 再生');
 
         if (state.horizon === 100000) {
-          els.horizonBadge.textContent = '高精度・直線外挿スイートスポット (±10万年)';
+          els.horizonBadge.textContent = LANG === 'en' ? 'High-accuracy linear-extrapolation sweet spot (±100k yrs)' : '高精度・直線外挿スイートスポット (±10万年)';
           els.horizonBadge.className = 'horizon-note';
         } else if (state.horizon === 250000) {
-          els.horizonBadge.textContent = '拡張ビジュアル探索 (±25万年：距離誤差が拡大)';
+          els.horizonBadge.textContent = LANG === 'en' ? 'Extended visual exploration (±250k yrs: distance errors grow)' : '拡張ビジュアル探索 (±25万年：距離誤差が拡大)';
           els.horizonBadge.className = 'horizon-note warn';
         } else {
-          els.horizonBadge.textContent = '銀河軌道湾曲・誤差増幅デモ (±50万年：直線外挿限界超)';
+          els.horizonBadge.textContent = LANG === 'en' ? 'Galactic-orbit curvature demo (±500k yrs: beyond linear limits)' : '銀河軌道湾曲・誤差増幅デモ (±50万年：直線外挿限界超)';
           els.horizonBadge.className = 'horizon-note extreme';
         }
 
@@ -2794,8 +2811,8 @@
           });
 
           [
-            { vec: enp, label: '黄道北極' },
-            { vec: esp, label: '黄道南極' },
+            { vec: enp, label: LANG === 'en' ? 'Ecliptic N Pole' : '黄道北極' },
+            { vec: esp, label: LANG === 'en' ? 'Ecliptic S Pole' : '黄道南極' },
           ].forEach((ep) => {
             const p = projectVec(ep.vec, basis, cx, cy, focal);
             if (!p || p.dotF < 0.15) return;
@@ -2815,8 +2832,8 @@
           });
 
           [
-            { vec: getPrecessionPoleVec(state.year, true), label: '天の北極' },
-            { vec: getPrecessionPoleVec(state.year, false), label: '天の南極' },
+            { vec: getPrecessionPoleVec(state.year, true), label: LANG === 'en' ? 'N Celestial Pole' : '天の北極' },
+            { vec: getPrecessionPoleVec(state.year, false), label: LANG === 'en' ? 'S Celestial Pole' : '天の南極' },
           ].forEach((cp) => {
             const p = projectVec(cp.vec, basis, cx, cy, focal);
             if (!p || p.dotF < 0.08) return;
@@ -2929,7 +2946,7 @@
             ctx.font = s.vmag <= 1.5 ? 'bold 11px sans-serif' : '10px sans-serif';
             ctx.textAlign = 'left';
             ctx.textBaseline = 'middle';
-            ctx.fillText(s.name, s.px + magRadius + 4, s.py - 2);
+            ctx.fillText(starDisplayName(s), s.px + magRadius + 4, s.py - 2);
           }
         }
         ctx.restore();
@@ -3004,7 +3021,7 @@
               ctx.fillStyle = sn.future ? '#fda4af' : '#7dd3fc';
               ctx.font = 'bold 10px sans-serif';
               ctx.textAlign = 'center';
-              ctx.fillText(sn.name, p.x, p.y - shellRadius - 5);
+              ctx.fillText(snDisplayName(sn), p.x, p.y - shellRadius - 5);
             }
           }
           ctx.restore();
@@ -3148,6 +3165,11 @@
         syncHUD();
       });
 
+      els.btnLang.addEventListener('click', () => {
+        LANG = LANG === 'ja' ? 'en' : 'ja';
+        applyLang();
+      });
+
       els.btnZoomIn.addEventListener('click', () => {
         state.fov = Math.max(20, state.fov - 10);
         syncHUD();
@@ -3196,6 +3218,52 @@
 
       // ---------- Hover / Tap Star Info ----------
       const STAR_HIP = {"dubhe":54061,"merak":53910,"phecda":58001,"megrez":59774,"alioth":62956,"mizar":65378,"alkaid":67301,"polaris":11767,"yildun":85822,"eps_umi":82080,"zeta_umi":77055,"kochab":72607,"pherkad":75097,"eta_umi":79822,"eltanin":87833,"rastaban":85670,"kuma":85829,"grumium":87585,"altais":94376,"aldhibah":83895,"eta_dra":80331,"theta_dra":78527,"edasich":75458,"thuban":68756,"kappa_dra":61281,"giausar":56211,"alderamin":105199,"alfirk":106032,"errai":116727,"iota_cep":112724,"zeta_cep":109492,"garnet":107259,"schedar":3179,"caph":746,"gamma_cas":4427,"ruchbah":6686,"segin":8886,"rho_cas":117863,"deneb":102098,"sadr":100453,"albireo":95947,"gienah_cyg":102488,"fawaris":97165,"vega":91262,"sheliak":92420,"sulafat":93194,"betelgeuse":27989,"rigel":24436,"bellatrix":25336,"mintaka":25930,"alnilam":26311,"alnitak":26727,"saiph":27366,"sirius":32349,"adhara":33579,"wezen":34444,"aldebaran":21421,"elnath":25428,"castor":36850,"pollux":37826,"regulus":49669,"algieba":50583,"denebola":57632,"spica":65474,"arcturus":69673,"antares":80763,"shaula":85927,"sargas":86228,"kaus_aus":90185,"nunki":92855,"acrux":60718,"mimosa":62434,"gacrux":61084,"imai":59747,"alpha_cen":71683,"hadar":68702,"canopus":30438,"miaplacidus":45238,"sigma_oct":104382,"psi_uma":54539,"tania_australis":50801,"talitha":44127,"the_uma":46853,"muscida":41704,"tania_borealis":50372,"kap_uma":44471,"f23_uma":46733,"chi_uma":57399,"ups_uma":48319,"phi_uma":48402,"chi_dra":89937,"eps_dra":97433,"tau_dra":94648,"zet_cyg":104732,"iot2_cyg":95853,"kap_cyg":94779,"eta_cyg":98110,"mu2_cyg":107310,"del2_lyr":92791,"zet1_lyr":91971,"pi3_ori":22449,"meissa":26207,"pi4_ori":22549,"mu_ori":28614,"pi2_ori":22509,"chi1_ori":27913,"nu_ori":29038,"xi_ori":29426,"pi6_ori":23123,"pi1_ori":22845,"chi2_ori":28716,"f69_ori":29434,"f5_ori":22730,"mirzam":30324,"aludra":35904,"furud":30122,"omi2_cma":33977,"sig_cma":33856,"kap_cma":32759,"nu2_cma":31592,"ome_cma":35037,"the_cma":33160,"muliphein":34045,"iot_cma":33347,"xi2_cma":31416,"hr2583":33165,"zet_tau":26451,"the2_tau":20894,"lam_tau":18724,"eps_tau":20889,"omi_tau":15900,"atlas":17847,"gam_tau":20205,"del1_tau":20455,"tau_tau":21881,"del3_tau":20648,"alhena":31681,"tejat":30343,"mebsuta":32246,"propus":29655,"xi_gem":32362,"wasat":35550,"kap_gem":37740,"lam_gem":35350,"the_gem":33018,"iot_gem":36046,"mekbuda":34088,"ups_gem":36962,"nu_gem":30883,"f1_gem":28734,"tau_gem":34693,"zosma":54872,"raselased":47908,"chertan":54879,"adhafera":50335,"eta_leo":49583,"rasalas":48455,"porrima":61941,"vindemiatrix":63608,"zet_vir":66249,"minelauva":63090,"f109_vir":72220,"mu_vir":71957,"eta_vir":60129,"nu_vir":57380,"iot_vir":69701,"kap_vir":69427,"tau_vir":68520,"izar":72105,"muphrid":67927,"gam_boo":71075,"del_boo":74666,"nekkar":73555,"rho_boo":71053,"zet_boo":71795,"ups_boo":67459,"dschubba":78401,"wei":82396,"kap_sco":86670,"acrab":78820,"tau_sco":81266,"pi_sco":78265,"iot1_sco":87073,"mu1_sco":82514,"eta_sco":84143,"zet1_sco":82671,"ascella":93506,"kaus_media":89931,"kaus_borealis":90496,"alnasl":88635,"eta_sgr":89642,"phi_sgr":92041,"tau_sgr":93864,"xi2_sgr":93085,"omi_sgr":93683,"mu_sgr":89341,"rho1_sgr":95168,"rukbat":95347,"iot_sgr":98032,"bet2_sgr":95294,"the1_sgr":98412,"f62_sgr":98688,"f3_sgr":87072,"f43_sgr":94820,"f51_sgr":96406,"rasalhague":86032,"sabik":84012,"zet_oph":81377,"cebalrai":86742,"kap_oph":83000,"yed_posterior":79882,"f51_oph":85755,"menkent":68933,"gam_cen":61932,"eps_cen":66657,"eta_cen":71352,"zet_cen":68002,"del_cen":59196,"iot_cen":65109,"lam_cen":56561,"kap_cen":73334,"nu_cen":67464,"mu_cen":67472,"ups1_cen":68282,"d_cen":65936,"sig_cen":60823,"a_cen":56480,"avior":41037,"naos":39429,"aspidiske":45556,"the_car":52419,"nu_car":31685,"ome_car":50099,"q_car":50371,"a_car":45080,"u_car":53253,"s_car":51232,"x_car":54463,"d_car":42568,"w_car":52468,"nu_oct":107089,"bet_oct":112405,"del_oct":70638,"barnard":87937,"eta_car":93308};
+
+      function applyLang() {
+        const en = LANG === 'en';
+        document.title = en ? 'Celestial Sphere VR — Precession × Proper Motion × Supernovae' : '宇宙VR・360°全球星空シミュレータ（歳差運動 × 固有運動 × 超新星）';
+        const titleSpan = document.querySelector('.app-title span:not(.pulse-dot)');
+        if (titleSpan) titleSpan.textContent = en ? 'Celestial VR · 360° Sky Simulator (Precession × Proper Motion × Supernovae)' : '宇宙VR・360°全球星空シミュレータ（歳差運動 × 固有運動 × 超新星）';
+        els.btnLines.textContent = en ? 'Lines' : '星座線';
+        els.btnGrid.textContent = en ? 'Grid' : '座標線';
+        els.btnLabels.textContent = en ? 'Names' : '星名';
+        els.btnPrecession.textContent = en ? 'Precession' : '歳差円';
+        els.btnMilkyWay.textContent = en ? 'Milky Way' : '天の川';
+        els.btnSupernovae.textContent = en ? 'Supernovae' : '超新星';
+        els.btnLang.textContent = en ? '🌐 日本語' : '🌐 EN';
+        els.snJump.options[0].textContent = en ? '💥 Supernova jump...' : '💥 超新星ジャンプ...';
+        SUPERNOVAE.forEach((sn, i) => {
+          const o = els.snJump.options[i + 1];
+          if (!o) return;
+          const yrTxt = sn.year < 0 ? `BC${Math.abs(sn.year).toLocaleString()}` : `AD${sn.year.toLocaleString()}`;
+          o.textContent = `${yrTxt} ${snDisplayName(sn)}`;
+        });
+        els.btnNorth.textContent = en ? 'N Pole' : '天の北極';
+        els.btnNorth.title = en ? 'Celestial North Pole · Ursa Minor' : '天の北極・こぐま座';
+        els.btnOrion.textContent = en ? 'Orion' : 'オリオン';
+        els.btnOrion.title = en ? 'Orion · Betelgeuse' : 'オリオン座・ベテルギウス';
+        els.btnGc.textContent = en ? 'Galactic Center' : '銀河中心';
+        els.btnGc.title = en ? 'Galactic Center · Scorpius' : '銀河中心・さそり座';
+        els.btnCrux.textContent = en ? 'Southern Cross' : '南十字星';
+        els.btnCrux.title = en ? 'Southern Cross · South Pole' : '南十字星・天の南極';
+        els.btnZoomIn.title = en ? 'Zoom in' : '拡大';
+        els.btnZoomOut.title = en ? 'Zoom out' : '縮小';
+        const hl = document.querySelector('label[for="horizon-select"]');
+        if (hl) hl.textContent = en ? 'Span:' : 'スパン:';
+        const sl = document.querySelector('label[for="speed-select"]');
+        if (sl) sl.textContent = en ? 'Speed:' : '速度:';
+        const ho = els.horizonSelect.options;
+        ho[0].textContent = en ? '±100,000 yrs (high-accuracy sweet spot)' : '±10万年（高精度スイートスポット）';
+        ho[1].textContent = en ? '±250,000 yrs (extended visual exploration)' : '±25万年（拡張ビジュアル探索）';
+        ho[2].textContent = en ? '±500,000 yrs (galactic-orbit curvature demo)' : '±50万年（銀河軌道湾曲・誤差増幅デモ）';
+        const so = els.speedSelect.options;
+        so[0].textContent = en ? '1,000 yrs/s' : '1,000年/秒';
+        so[1].textContent = en ? '3,000 yrs/s' : '3,000年/秒';
+        so[2].textContent = en ? '10,000 yrs/s' : '1万年/秒';
+        so[3].textContent = en ? '30,000 yrs/s' : '3万年/秒';
+        els.btnReset.textContent = en ? 'Now' : '現在へ';
+        syncHUD();
+      }
       const CONST_JP = { Boo: 'うしかい座', CMa: 'おおいぬ座', Car: 'りゅうこつ座', Cas: 'カシオペヤ座', Cen: 'ケンタウルス座', Cep: 'ケフェウス座', Cru: 'みなみじゅうじ座', Cyg: 'はくちょう座', Dra: 'りゅう座', Gem: 'ふたご座', Leo: 'しし座', Lyr: 'こと座', Oct: 'はちぶんぎ座', Oph: 'へびつかい座', Ori: 'オリオン座', Pup: 'とも座', Sco: 'さそり座', Sgr: 'いて座', Tau: 'おうし座', UMa: 'おおぐま座', UMi: 'こぐま座', Vir: 'おとめ座' };
       const tooltipEl = document.getElementById('star-tooltip');
       let hoverPos = null;
@@ -3257,8 +3325,14 @@
           const pmMas = (vtan / curD) / MAS_TO_RAD;
           const speed = Math.hypot(s.vx, s.vy, s.vz) * PC_TO_KM / SEC_PER_YR;
           const ly = curD * 3.26156;
-          const con = CONST_JP[s.con] ? `<span class="tt-con">${CONST_JP[s.con]}</span>` : '';
+          const conDict = LANG === 'en' ? CONST_EN : CONST_JP;
+          const con = conDict[s.con] ? `<span class="tt-con">${conDict[s.con]}</span>` : '';
           const hip = STAR_HIP[s.id] ? `<span class="tt-con">HIP ${STAR_HIP[s.id]}</span>` : '';
+          if (LANG === 'en') {
+            return `<div class="tt-title">${starDisplayName(s)}${con}${hip}</div>` +
+              `<div class="tt-row">Mag <b>${fmtN(curMag, 1)}</b> · Distance <b>${ly >= 100 ? fmtN(ly, 0) : fmtN(ly, 1)}</b> ly</div>` +
+              `<div class="tt-row">Proper motion <b>${pmMas >= 1000 ? fmtN(pmMas, 0) : fmtN(pmMas, 1)}</b> mas/yr · Velocity <b>${fmtN(speed, 1)}</b> km/s</div>`;
+          }
           return `<div class="tt-title">${s.name}${con}${hip}</div>` +
             `<div class="tt-row">等級 <b>${fmtN(curMag, 1)}</b> ・ 距離 <b>${ly >= 100 ? fmtN(ly, 0) : fmtN(ly, 1)}</b> 光年</div>` +
             `<div class="tt-row">固有運動 <b>${pmMas >= 1000 ? fmtN(pmMas, 0) : fmtN(pmMas, 1)}</b> mas/年 ・ 速度 <b>${fmtN(speed, 1)}</b> km/s</div>`;
@@ -3269,6 +3343,11 @@
         const curMag = midMag[i] + 5 * Math.log10(curD / dist0);
         const speed = Math.hypot(midVel[i * 3], midVel[i * 3 + 1], midVel[i * 3 + 2]) * PC_TO_KM / SEC_PER_YR;
         const ly = curD * 3.26156;
+        if (LANG === 'en') {
+          return `<div class="tt-title">HIP ${midHip[i]}<span class="tt-con">No proper name</span></div>` +
+            `<div class="tt-row">Mag <b>${fmtN(curMag, 1)}</b> · Distance <b>${ly >= 100 ? fmtN(ly, 0) : fmtN(ly, 1)}</b> ly</div>` +
+            `<div class="tt-row">Velocity <b>${fmtN(speed, 1)}</b> km/s · Hipparcos Catalogue</div>`;
+        }
         return `<div class="tt-title">HIP ${midHip[i]}<span class="tt-con">固有名なし</span></div>` +
           `<div class="tt-row">等級 <b>${fmtN(curMag, 1)}</b> ・ 距離 <b>${ly >= 100 ? fmtN(ly, 0) : fmtN(ly, 1)}</b> 光年</div>` +
           `<div class="tt-row">速度 <b>${fmtN(speed, 1)}</b> km/s ・ ヒッパルコス星表</div>`;
