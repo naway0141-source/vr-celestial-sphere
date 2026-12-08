@@ -1843,7 +1843,7 @@
           });
           ctx.setLineDash([]);
 
-          ctx.font = '8px monospace';
+          ctx.font = '7px monospace';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           [epochPointsN, epochPointsS].forEach((pts) => {
@@ -1875,7 +1875,7 @@
             ctx.stroke();
             if (state.showLabels) {
               ctx.fillStyle = 'rgba(252, 165, 165, 0.78)';
-              ctx.font = '8px sans-serif';
+              ctx.font = '7px sans-serif';
               ctx.fillText(ep.label, p.x, p.y + 12);
             }
           });
@@ -1900,7 +1900,7 @@
             ctx.stroke();
 
             ctx.fillStyle = '#fca5a5';
-            ctx.font = 'bold 9px sans-serif';
+            ctx.font = 'bold 7px sans-serif';
             ctx.fillText(cp.label, p.x, p.y + 17);
           });
           ctx.restore();
@@ -1992,7 +1992,7 @@
 
           if (state.showLabels && (s.vmag <= 3.7 || s.id === 'barnard' || s.id === 'garnet' || s.id === 'eta_car' || s.id === 'rho_cas' || s.id === 'sigma_oct')) {
             ctx.fillStyle = s.id === 'barnard' ? '#fda4af' : 'rgba(226, 232, 240, 0.88)';
-            ctx.font = s.vmag <= 1.5 ? 'bold 9px sans-serif' : '8px sans-serif';
+            ctx.font = s.vmag <= 1.5 ? 'bold 6px sans-serif' : '6px sans-serif';
             ctx.textAlign = 'left';
             ctx.textBaseline = 'middle';
             ctx.fillText(starDisplayName(s), s.px + magRadius + 4, s.py - 2);
@@ -2068,7 +2068,7 @@
 
             if (state.showLabels) {
               ctx.fillStyle = sn.future ? '#fda4af' : '#7dd3fc';
-              ctx.font = 'bold 8px sans-serif';
+              ctx.font = 'bold 7px sans-serif';
               ctx.textAlign = 'center';
               ctx.fillText(snDisplayName(sn), p.x, p.y - shellRadius - 5);
             }
