@@ -429,6 +429,7 @@
           <button id="btn-precession" class="pill-btn amber active" type="button">歳差円</button>
           <button id="btn-milkyway" class="pill-btn active" type="button">天の川</button>
           <button id="btn-supernovae" class="pill-btn rose active" type="button">超新星</button>
+          <button id="btn-absmag" class="pill-btn" type="button" title="等距離（絶対等級）：全星を10パーセクに置いた明るさで描く">等距離</button>
           <button id="btn-lang" class="pill-btn" type="button">🌐 EN</button>
         </div>
 
@@ -540,6 +541,7 @@
         showPrecession: true,
         showMilkyWay: true,
         showSupernovae: true,
+        absMagMode: false,   // 等距離（絶対等級）表示: 全星を10pcに置いた明るさ
         isDragging: false,
         lastX: 0,
         lastY: 0,
@@ -565,6 +567,7 @@
         btnPrecession: document.getElementById('btn-precession'),
         btnMilkyWay: document.getElementById('btn-milkyway'),
         btnSupernovae: document.getElementById('btn-supernovae'),
+        btnAbsMag: document.getElementById('btn-absmag'),
         btnLang: document.getElementById('btn-lang'),
         snJump: document.getElementById('sn-jump'),
         btnZoomIn: document.getElementById('btn-zoom-in'),
@@ -1048,6 +1051,7 @@
         const dec = decDeg * DEG2RAD;
         const safePlx = Math.max(0.35, plxMas);
         const distPc = 1000.0 / safePlx;
+        const absMag = vmag + 5.0 + 5.0 * Math.log10(safePlx / 1000.0);
 
         const cosRa = Math.cos(ra);
         const sinRa = Math.sin(ra);
@@ -1091,6 +1095,7 @@
           vy,
           vz,
           vmag,
+          absMag,
           color: bvToColor(bv),
           rgb: bvToRgb(bv),
           linkedSN,
@@ -1508,6 +1513,9 @@
       const midSize = new Float32Array(MID_N);
       const midAlpha = new Float32Array(MID_N);
       const midMag = new Float32Array(MID_N);
+      const midAbsMag = new Float32Array(MID_N);
+      const midAbsSize = new Float32Array(MID_N);
+      const midAbsAlpha = new Float32Array(MID_N);
       const midPick = new Float32Array(MID_N * 3); // screen x, y, current distance (pc); x=-9999 when off-screen
       function midU16(o) { return midRaw.charCodeAt(o) | (midRaw.charCodeAt(o + 1) << 8); }
       function midI16(o) { const v = midU16(o); return v > 32767 ? v - 65536 : v; }
@@ -1540,6 +1548,10 @@
         midSize[i] = mag < 5.0 ? 2.2 : mag < 5.7 ? 1.8 : mag < 6.1 ? 1.45 : 1.15;
         midMag[i] = mag;
         midAlpha[i] = Math.min(0.95, 0.12 + 0.75 * Math.pow(10, -0.4 * (mag - 5.5)));
+        const absM = mag + 5.0 + 5.0 * Math.log10(plx / 1000.0);
+        midAbsMag[i] = absM;
+        midAbsSize[i] = Math.max(0.7, Math.min(11, 3.0 * Math.pow(10, -0.085 * (absM - 1.0))));
+        midAbsAlpha[i] = Math.max(0.04, Math.min(0.98, 0.85 * Math.pow(10, -0.22 * (absM - 2.0))));
       }
 
       // Ecliptic Pole Basis for Precession Circles
@@ -1692,6 +1704,7 @@
         els.btnPrecession.classList.toggle('active', state.showPrecession);
         els.btnMilkyWay.classList.toggle('active', state.showMilkyWay);
         els.btnSupernovae.classList.toggle('active', state.showSupernovae);
+        els.btnAbsMag.classList.toggle('active', state.absMagMode);
       }
 
       // Main Render Loop
@@ -1782,9 +1795,26 @@
               midPick[i * 3] = x;
               midPick[i * 3 + 1] = y;
               midPick[i * 3 + 2] = dd;
-              const s = midSize[i];
-              ctx.globalAlpha = midAlpha[i];
-              ctx.fillRect(x - s * 0.5, y - s * 0.5, s, s);
+              if (state.absMagMode) {
+                const s = midAbsSize[i];
+                if (midAbsMag[i] < -3.5) {
+                  const hr = s * 2.6;
+                  ctx.globalAlpha = 0.35;
+                  ctx.drawImage(b >= 3 ? glowSpriteWarm : glowSpriteCool, x - hr, y - hr, hr * 2, hr * 2);
+                }
+                ctx.globalAlpha = midAbsAlpha[i];
+                if (s > 3.4) {
+                  ctx.beginPath();
+                  ctx.arc(x, y, s * 0.5, 0, Math.PI * 2);
+                  ctx.fill();
+                } else {
+                  ctx.fillRect(x - s * 0.5, y - s * 0.5, s, s);
+                }
+              } else {
+                const s = midSize[i];
+                ctx.globalAlpha = midAlpha[i];
+                ctx.fillRect(x - s * 0.5, y - s * 0.5, s, s);
+              }
             }
           }
           ctx.restore();
@@ -1956,11 +1986,17 @@
           if (!s.visible || s.exploded) continue;
           if (s.px < -40 || s.px > w + 40 || s.py < -40 || s.py > h + 40) continue;
 
-          const magRadius = Math.max(1.3, Math.min(7.6, 5.6 * Math.pow(10, -0.2 * (s.vmag + 0.6))));
+          const dispMag = state.absMagMode ? s.absMag : s.vmag;
+          const magRadius = state.absMagMode
+            ? Math.max(0.8, Math.min(18, 3.6 * Math.pow(10, -0.085 * (dispMag - 1.0))))
+            : Math.max(1.3, Math.min(7.6, 5.6 * Math.pow(10, -0.2 * (s.vmag + 0.6))));
+          if (state.absMagMode) {
+            ctx.globalAlpha = Math.max(0.08, Math.min(1, Math.pow(10, -0.18 * (dispMag - 2.0))));
+          }
           const cr = s.rgb[0];
           const cg = s.rgb[1];
           const cb = s.rgb[2];
-          if (s.vmag < 3.2) {
+          if (dispMag < (state.absMagMode ? 0.5 : 3.2)) {
             const haloR = magRadius * 3.4;
             const g = ctx.createRadialGradient(s.px, s.py, 0.5, s.px, s.py, haloR);
             g.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, 0.30)`);
@@ -1970,7 +2006,7 @@
             ctx.arc(s.px, s.py, haloR, 0, Math.PI * 2);
             ctx.fill();
           }
-          if (s.vmag < 0.8) {
+          if (dispMag < (state.absMagMode ? -3.5 : 0.8)) {
             const spike = magRadius * 5.0;
             ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
             ctx.lineWidth = 1;
@@ -1990,13 +2026,15 @@
           ctx.arc(s.px, s.py, magRadius, 0, Math.PI * 2);
           ctx.fill();
 
-          if (state.showLabels && (s.vmag <= 3.7 || s.id === 'barnard' || s.id === 'garnet' || s.id === 'eta_car' || s.id === 'rho_cas' || s.id === 'sigma_oct')) {
+          if (state.showLabels && ((state.absMagMode ? dispMag <= 1.0 : s.vmag <= 3.7) || s.id === 'barnard' || s.id === 'garnet' || s.id === 'eta_car' || s.id === 'rho_cas' || s.id === 'sigma_oct')) {
+            ctx.globalAlpha = 1;
             ctx.fillStyle = s.id === 'barnard' ? '#fda4af' : 'rgba(226, 232, 240, 0.88)';
-            ctx.font = s.vmag <= 1.5 ? 'bold 6px sans-serif' : '6px sans-serif';
+            ctx.font = (state.absMagMode ? dispMag <= -2.0 : s.vmag <= 1.5) ? 'bold 6px sans-serif' : '6px sans-serif';
             ctx.textAlign = 'left';
             ctx.textBaseline = 'middle';
             ctx.fillText(starDisplayName(s), s.px + magRadius + 4, s.py - 2);
           }
+          ctx.globalAlpha = 1;
         }
         ctx.restore();
 
@@ -2214,6 +2252,11 @@
         syncHUD();
       });
 
+      els.btnAbsMag.addEventListener('click', () => {
+        state.absMagMode = !state.absMagMode;
+        syncHUD();
+      });
+
       els.btnLang.addEventListener('click', () => {
         LANG = LANG === 'ja' ? 'en' : 'ja';
         applyLang();
@@ -2279,6 +2322,10 @@
         els.btnPrecession.textContent = en ? 'Precession' : '歳差円';
         els.btnMilkyWay.textContent = en ? 'Milky Way' : '天の川';
         els.btnSupernovae.textContent = en ? 'Supernovae' : '超新星';
+        els.btnAbsMag.textContent = en ? 'Abs. Mag' : '等距離';
+        els.btnAbsMag.title = en
+          ? 'Equal distance (absolute magnitude): brightness as if every star were at 10 pc'
+          : '等距離（絶対等級）：全星を10パーセクに置いた明るさで描く';
         els.btnLang.textContent = en ? '🌐 日本語' : '🌐 EN';
         els.snJump.options[0].textContent = en ? '💥 Supernova jump...' : '💥 超新星ジャンプ...';
         SUPERNOVAE.forEach((sn, i) => {
@@ -2379,11 +2426,15 @@
           const hip = STAR_HIP[s.id] ? `<span class="tt-con">HIP ${STAR_HIP[s.id]}</span>` : '';
           if (LANG === 'en') {
             return `<div class="tt-title">${starDisplayName(s)}${con}${hip}</div>` +
-              `<div class="tt-row">Mag <b>${fmtN(curMag, 1)}</b> · Distance <b>${ly >= 100 ? fmtN(ly, 0) : fmtN(ly, 1)}</b> ly</div>` +
+              (state.absMagMode
+                ? `<div class="tt-row">Abs. mag <b>${fmtN(s.absMag, 1)}</b> · Distance <b>${ly >= 100 ? fmtN(ly, 0) : fmtN(ly, 1)}</b> ly</div>`
+                : `<div class="tt-row">Mag <b>${fmtN(curMag, 1)}</b> · Distance <b>${ly >= 100 ? fmtN(ly, 0) : fmtN(ly, 1)}</b> ly</div>`) +
               `<div class="tt-row">Proper motion <b>${pmMas >= 1000 ? fmtN(pmMas, 0) : fmtN(pmMas, 1)}</b> mas/yr · Velocity <b>${fmtN(speed, 1)}</b> km/s</div>`;
           }
           return `<div class="tt-title">${s.name}${con}${hip}</div>` +
-            `<div class="tt-row">等級 <b>${fmtN(curMag, 1)}</b> ・ 距離 <b>${ly >= 100 ? fmtN(ly, 0) : fmtN(ly, 1)}</b> 光年</div>` +
+            (state.absMagMode
+              ? `<div class="tt-row">絶対等級 <b>${fmtN(s.absMag, 1)}</b> ・ 距離 <b>${ly >= 100 ? fmtN(ly, 0) : fmtN(ly, 1)}</b> 光年</div>`
+              : `<div class="tt-row">等級 <b>${fmtN(curMag, 1)}</b> ・ 距離 <b>${ly >= 100 ? fmtN(ly, 0) : fmtN(ly, 1)}</b> 光年</div>`) +
             `<div class="tt-row">固有運動 <b>${pmMas >= 1000 ? fmtN(pmMas, 0) : fmtN(pmMas, 1)}</b> mas/年 ・ 速度 <b>${fmtN(speed, 1)}</b> km/s</div>`;
         }
         const i = t.idx;
@@ -2394,11 +2445,15 @@
         const ly = curD * 3.26156;
         if (LANG === 'en') {
           return `<div class="tt-title">HIP ${midHip[i]}<span class="tt-con">No proper name</span></div>` +
-            `<div class="tt-row">Mag <b>${fmtN(curMag, 1)}</b> · Distance <b>${ly >= 100 ? fmtN(ly, 0) : fmtN(ly, 1)}</b> ly</div>` +
+            (state.absMagMode
+              ? `<div class="tt-row">Abs. mag <b>${fmtN(midAbsMag[i], 1)}</b> · Distance <b>${ly >= 100 ? fmtN(ly, 0) : fmtN(ly, 1)}</b> ly</div>`
+              : `<div class="tt-row">Mag <b>${fmtN(curMag, 1)}</b> · Distance <b>${ly >= 100 ? fmtN(ly, 0) : fmtN(ly, 1)}</b> ly</div>`) +
             `<div class="tt-row">Velocity <b>${fmtN(speed, 1)}</b> km/s · Hipparcos Catalogue</div>`;
         }
         return `<div class="tt-title">HIP ${midHip[i]}<span class="tt-con">固有名なし</span></div>` +
-          `<div class="tt-row">等級 <b>${fmtN(curMag, 1)}</b> ・ 距離 <b>${ly >= 100 ? fmtN(ly, 0) : fmtN(ly, 1)}</b> 光年</div>` +
+          (state.absMagMode
+            ? `<div class="tt-row">絶対等級 <b>${fmtN(midAbsMag[i], 1)}</b> ・ 距離 <b>${ly >= 100 ? fmtN(ly, 0) : fmtN(ly, 1)}</b> 光年</div>`
+            : `<div class="tt-row">等級 <b>${fmtN(curMag, 1)}</b> ・ 距離 <b>${ly >= 100 ? fmtN(ly, 0) : fmtN(ly, 1)}</b> 光年</div>`) +
           `<div class="tt-row">速度 <b>${fmtN(speed, 1)}</b> km/s ・ ヒッパルコス星表</div>`;
       }
 
